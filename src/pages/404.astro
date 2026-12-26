@@ -1,0 +1,36 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import '../styles/writing.css';
+---
+
+<BaseLayout
+  title="Page not found — Uzoukwu Michael"
+  description="That page isn’t here. Head back to the home page or the writing archive."
+  path="/404/"
+  noindex={true}
+  bodyClass="essay-body"
+>
+  <div class="essay-sheet">
+    <header class="essay-bar">
+      <a class="brand" href="/" aria-label="Uzoukwu Michael — home">UM<span>.</span></a>
+      <nav class="essay-nav" aria-label="Page links">
+        <a href="/">Home</a>
+        <a href="/writing/">Writing</a>
+      </nav>
+    </header>
+    <main id="main">
+      <div class="not-found">
+        <p class="code">404 — Off the map</p>
+        <h1>This page isn’t in <em>the briefing.</em></h1>
+        <p>
+          Either it moved, or it was never published. The work and the writing are still where you
+          left them.
+        </p>
+        <div class="actions">
+          <a class="btn btn-solid" href="/">Back to the home page <span class="arr" aria-hidden="true">→</span></a>
+          <a class="btn btn-ghost" href="/writing/">Read the writing <span class="arr" aria-hidden="true">→</span></a>
+        </div>
+      </div>
+    </main>
+  </div>
+</BaseLayout>

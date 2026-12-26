@@ -1,0 +1,179 @@
+---
+import { getCollection } from 'astro:content';
+import SiteLayout from '../layouts/SiteLayout.astro';
+import WorkCard from '../components/WorkCard.astro';
+import AskWork from '../components/AskWork.astro';
+import { projects, stats, statsFootnote, shelf, nowFacts, site } from '../data/site';
+import { formatMonthYear, readingTime, sortByDateDesc } from '../lib/format';
+import '../styles/home.css';
+
+const essays = sortByDateDesc(await getCollection('essays'));
+const latest = essays[0];
+const essayCards = essays.map((entry) => ({
+  id: entry.id,
+  title: entry.data.title,
+  standfirst: entry.data.standfirst,
+  kicker: entry.data.kicker,
+  startHere: entry.data.startHere,
+  monthYear: formatMonthYear(entry.data.date),
+  minutes: readingTime(entry.body),
+}));
+
+const heroFacts = [
+  { label: 'Currently', value: 'Founder & CEO, Nexus Intelligence' },
+  { label: 'Focus', value: 'AI products for overlooked markets' },
+  { label: 'Also building', value: 'HotelPulse, Kindling, Trudom' },
+  { label: 'Open to', value: 'Partnerships, investors, good arguments' },
+];
+---
+
+<SiteLayout
+  title="Uzoukwu Michael — I build clarity into noisy markets."
+  description={site.description}
+  path="/"
+  onHome={true}
+>
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="hero-copy">
+      <p class="eyebrow">Founder · Programmer · Writer</p>
+      <h1 id="hero-title">
+        <span class="line">I build <em>clarity</em></span>
+        <span class="line">into noisy</span>
+        <span class="line">markets.</span>
+      </h1>
+      <p class="lede">
+        I’m Uzoukwu Michael, founder and CEO of <b>Nexus Intelligence</b>. I build AI products for
+        markets that are usually served last — and write about what I learn along the way.
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn-solid" href={latest ? `/writing/${latest.id}/` : '#dispatches'}>
+          Read the latest <span class="arr" aria-hidden="true">→</span>
+        </a>
+        <a class="btn btn-ghost" href="#work">See the work <span class="arr" aria-hidden="true">↓</span></a>
+      </div>
+    </div>
+
+    <aside class="glance" aria-label="At a glance">
+      <div class="glance-head"><span>At a glance</span><span>Dec 2026</span></div>
+      <dl>
+        {heroFacts.map((fact) => (
+          <div class="row">
+            <dt>{fact.label}</dt>
+            <dd>{fact.value}</dd>
+          </div>
+        ))}
+      </dl>
+    </aside>
+  </section>
+
+  <div class="stats" aria-label="Proof in numbers">
+    {stats.map((stat) => (
+      <div class:list={['stat', stat.accent && 'accent']}>
+        <span class="num">{stat.num}</span>
+        <span class="lbl">{stat.label}</span>
+      </div>
+    ))}
+  </div>
+  <p class="stats-foot">{statsFootnote}</p>
+
+  {latest && (
+    <a class="new-strip" href={`/writing/${latest.id}/`}>
+      <span class="tag">New briefing</span>
+      <span class="title">
+        <em>{latest.data.title}</em> {latest.data.strip ?? latest.data.standfirst}
+      </span>
+      <span class="go">Read it →</span>
+    </a>
+  )}
+
+  <section class="work" id="work" aria-labelledby="work-title">
+    <div class="sec-top">
+      <div>
+        <div class="kicker">01 — Selected work</div>
+        <h2 id="work-title">Four things worth <em>your time.</em></h2>
+      </div>
+      <div class="work-side">
+        <p>
+          From 49 repos, these are the four with real workflows, real money logic or real proof.
+          Covers are illustrative samples, not screenshots.
+        </p>
+      </div>
+    </div>
+
+    <div class="work-grid">
+      {projects.map((project) => <WorkCard project={project} />)}
+    </div>
+
+    <div class="shelf">
+      <div class="shelf-head">
+        <span class="kicker">Also on the shelf</span>
+        <a class="shelf-more" href={site.github} target="_blank" rel="noopener">More on GitHub ↗</a>
+      </div>
+      <ul class="shelf-list">
+        {shelf.map((item) => (
+          <li>
+            {'href' in item && item.href ? (
+              <a href={item.href} target="_blank" rel="noopener">{item.name} ↗</a>
+            ) : (
+              <b>{item.name}</b>
+            )}
+            <span>{item.note}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+
+  <section class="dark-band" id="now" aria-labelledby="now-title">
+    <div class="dark-grid">
+      <div class="now-col">
+        <div class="kicker light">02 — Now · December 2026</div>
+        <h2 id="now-title">Currently building <em>Nexus Intelligence.</em></h2>
+        <p>
+          I’m relaunching Nexus Intelligence with a sharper edge, looking for the first hotel pilots
+          for HotelPulse and design partners for Trudom. The best way to start a conversation is to{' '}
+          <b>reply to something you disagree with.</b>
+        </p>
+        <div class="now-facts">
+          {nowFacts.map((fact) => (
+            <div class="now-fact">
+              <span>{fact.label}</span>
+              <p>{fact.value}</p>
+            </div>
+          ))}
+          <div class="now-fact">
+            <span>Good openers</span>
+            <p>Offline-first sync, <code>[CHECK:]</code> guardrails, maker-checker money logic</p>
+          </div>
+        </div>
+      </div>
+      <AskWork />
+    </div>
+  </section>
+
+  <section class="dispatches" id="dispatches" aria-labelledby="dispatches-title">
+    <div class="dispatch-intro">
+      <div class="kicker">03 — Dispatches</div>
+      <h2 id="dispatches-title">Dispatches</h2>
+      <p>
+        Notes on building products for markets that are usually served last. Start with whichever
+        title annoys you most.
+      </p>
+      <a class="text-link" href="/writing/">All writing</a>
+    </div>
+    <div class="dispatch-list">
+      {essayCards.map((essay) => (
+        <a class="dispatch" href={`/writing/${essay.id}/`}>
+          <div class="d-meta">
+            {essay.startHere && <span class="start">Start here</span>}
+            <span>{essay.monthYear}</span>
+            <span>· {essay.minutes}</span>
+          </div>
+          <h3>{essay.title}</h3>
+          <p>{essay.standfirst}</p>
+          <span class="d-more">Read the dispatch</span>
+        </a>
+      ))}
+    </div>
+  </section>
+</SiteLayout>

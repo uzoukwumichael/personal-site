@@ -1,0 +1,19 @@
+# build output
+dist/
+.astro/
+
+# dependencies
+node_modules/
+
+# environment
+.env
+.env.*
+!.env.example
+
+# design archive — local-only concept mockups (not built or deployed)
+options/
+
+# misc
+.DS_Store
+Thumbs.db
+*.log

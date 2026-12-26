@@ -1,0 +1,46 @@
+---
+import type { Project } from '../data/site';
+import ProjectCover from './ProjectCover.astro';
+
+interface Props {
+  project: Project;
+}
+
+const { project } = Astro.props;
+const descriptionHtml = project.description.replace('[CHECK:]', '<code>[CHECK:]</code>');
+const cardClass = [
+  'card',
+  project.layout === 'feature' && 'card-feature',
+  project.layout === 'wide' && 'card-wide',
+]
+  .filter(Boolean)
+  .join(' ');
+const arrow = project.link.external ? '↗' : '→';
+const { link } = project;
+---
+
+<article class={cardClass}>
+  <ProjectCover id={project.id} />
+  <div class="card-body">
+    <div class:list={['card-kicker', project.dot === 'amber' && 'amber', project.dot === 'green' && 'green']}>
+      <i aria-hidden="true"></i>{project.kicker}
+    </div>
+    <h3>{project.title}</h3>
+    <p set:html={descriptionHtml} />
+    <div class="tags">
+      {project.tags.map((tag) => <span>{tag}</span>)}
+    </div>
+    <div class="proof">
+      <b>{project.proofLabel.toUpperCase()}</b>
+      <span>{project.proof}</span>
+    </div>
+    <a
+      class="case-link"
+      href={link.href}
+      target={link.external ? '_blank' : undefined}
+      rel={link.external ? 'noopener' : undefined}
+    >
+      {link.label} <span class="arr" aria-hidden="true">{arrow}</span>
+    </a>
+  </div>
+</article>

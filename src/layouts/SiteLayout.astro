@@ -1,0 +1,25 @@
+---
+import BaseLayout from './BaseLayout.astro';
+import Header from '../components/Header.astro';
+import SiteFooter from '../components/SiteFooter.astro';
+
+interface Props {
+  title: string;
+  description: string;
+  path: string;
+  onHome?: boolean;
+  active?: 'writing';
+}
+
+const { title, description, path, onHome = false, active } = Astro.props;
+---
+
+<BaseLayout title={title} description={description} path={path}>
+  <div class="sheet">
+    <Header onHome={onHome} active={active} />
+    <main id="main">
+      <slot />
+    </main>
+    <SiteFooter />
+  </div>
+</BaseLayout>

@@ -1,0 +1,152 @@
+---
+import { getCollection, render, type CollectionEntry } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { site } from '../../data/site';
+import { formatFullDate, readingTime, sortByDateDesc } from '../../lib/format';
+import '../../styles/writing.css';
+
+export async function getStaticPaths() {
+  const essays = await getCollection('essays');
+  return essays.map((entry) => ({
+    params: { slug: entry.id },
+    props: { entry },
+  }));
+}
+
+interface Props {
+  entry: CollectionEntry<'essays'>;
+}
+
+const { entry } = Astro.props;
+const { Content } = await render(entry);
+const data = entry.data;
+
+const essays = sortByDateDesc(await getCollection('essays'));
+const currentIndex = essays.findIndex((essay) => essay.id === entry.id);
+const nextEntry =
+  essays.length > 1 && currentIndex !== -1
+    ? essays[(currentIndex + 1) % essays.length]
+    : undefined;
+
+const minutes = readingTime(entry.body);
+const dateLabel = formatFullDate(data.date);
+const dateISO = data.date.toISOString();
+const path = `/writing/${entry.id}/`;
+const siteOrigin = Astro.site ?? new URL('https://uzoukwumichael.github.io');
+const canonical = new URL(path, siteOrigin).href;
+const pageTitle = `${data.title} — Uzoukwu Michael`;
+
+const jsonLd = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@type': 'BlogPosting',
+  headline: data.title,
+  description: data.standfirst,
+  datePublished: dateISO,
+  dateModified: dateISO,
+  inLanguage: 'en',
+  articleSection: data.kicker,
+  author: {
+    '@type': 'Person',
+    name: 'Uzoukwu Michael',
+    url: new URL('/', siteOrigin).href,
+  },
+  publisher: {
+    '@type': 'Person',
+    name: 'Uzoukwu Michael',
+  },
+  mainEntityOfPage: {
+    '@type': 'WebPage',
+    '@id': canonical,
+  },
+  image: new URL('/og.png', siteOrigin).href,
+}).replace(/</g, '\\u003c');
+---
+
+<BaseLayout
+  title={pageTitle}
+  description={data.standfirst}
+  path={path}
+  ogType="article"
+  publishedTime={dateISO}
+  bodyClass="essay-body"
+>
+  <script is:inline type="application/ld+json" slot="head" set:html={jsonLd}></script>
+
+  <div class="essay-sheet">
+    <header class="essay-bar">
+      <a class="brand" href="/" aria-label="Uzoukwu Michael — home">UM<span>.</span></a>
+      <nav class="essay-nav" aria-label="Essay navigation">
+        <a href="/writing/">← Notebook</a>
+        <a class="secondary" href="/#work">Work</a>
+        <a href="/#contact">Contact</a>
+      </nav>
+    </header>
+
+    <main class="essay-main" id="main">
+      <article class="essay">
+        <header class="essay-head">
+          <div class="essay-meta-top">
+            {data.startHere && <span class="essay-flag">Start here</span>}
+            <span class="essay-kicker">{data.kicker}</span>
+          </div>
+          <h1>{data.title}</h1>
+          <p class="essay-standfirst">{data.standfirst}</p>
+          <div class="essay-meta">
+            <span>{dateLabel}</span>
+            <span aria-hidden="true">·</span>
+            <span>{minutes}</span>
+            <span aria-hidden="true">·</span>
+            <span>By Uzoukwu Michael</span>
+          </div>
+        </header>
+
+        <div class="prose">
+          <Content />
+        </div>
+
+        <footer class="essay-foot">
+          <div class="essay-author">
+            <img src="/avatar.jpg" width="52" height="52" alt="" loading="lazy" />
+            <div>
+              <b>Uzoukwu Michael</b>
+              <p>
+                Founder and programmer in Imo State, Nigeria. Founder &amp; CEO of Nexus
+                Intelligence. I build AI products for markets that are usually served last.{' '}
+                <a href="/">More about my work →</a>
+              </p>
+            </div>
+          </div>
+          <div class="essay-actions">
+            <a class="btn btn-solid" href={site.linkedin} target="_blank" rel="noopener">
+              Disagree? Message me <span class="arr" aria-hidden="true">↗</span>
+            </a>
+            <a class="btn btn-ghost" href="/writing/">
+              All writing <span class="arr" aria-hidden="true">→</span>
+            </a>
+          </div>
+        </footer>
+      </article>
+
+      {nextEntry && (
+        <aside class="essay-next" aria-label="Read next">
+          <div class="kicker">Read next</div>
+          <a href={`/writing/${nextEntry.id}/`}>
+            <h2>{nextEntry.data.title}</h2>
+            <p>{nextEntry.data.standfirst}</p>
+            <span class="essay-next-more">Read the essay →</span>
+          </a>
+        </aside>
+      )}
+    </main>
+
+    <footer class="essay-bottom">
+      <span>© 2026 Uzoukwu Michael · Imo State, Nigeria</span>
+      <span class="essay-bottom-links">
+        <a href="/">Home</a>
+        <a href="/writing/">Writing</a>
+        <a href="/rss.xml">RSS</a>
+        <a href={site.linkedin} target="_blank" rel="noopener">LinkedIn</a>
+      </span>
+    </footer>
+  </div>
+</BaseLayout>

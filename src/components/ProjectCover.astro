@@ -1,0 +1,107 @@
+---
+import type { ProjectId } from '../data/site';
+
+interface Props {
+  id: ProjectId;
+}
+
+const { id } = Astro.props;
+const rooms = [
+  { n: '101', state: 'full' },
+  { n: '102', state: 'ready' },
+  { n: '103', state: 'clean' },
+  { n: '104', state: 'dirty' },
+  { n: '105', state: 'mid' },
+  { n: '106', state: 'full' },
+  { n: '107', state: 'ready' },
+  { n: '108', state: 'clean' },
+];
+---
+
+{
+  id === 'nexus' && (
+    <div class="cover cover-nexus" aria-hidden="true">
+      <div class="nx-left">
+        <div class="nx-kicker"><i /> Nexus Intelligence</div>
+        <div class="nx-head">
+          See the market
+          <br />
+          <em>clearly.</em>
+        </div>
+        <div class="nx-meta">US equities · crypto · 7 regional editions</div>
+      </div>
+      <div class="nx-panel">
+        <div class="nx-ph"><span>Sample brief</span><span class="live">● 07:00 WAT</span></div>
+        <div class="nx-title">What matters before the open.</div>
+        <div class="nx-row">
+          <span class="n">01</span>
+          <div><b>Regime pulse</b><small>Risk appetite, rates, liquidity</small></div>
+        </div>
+        <div class="nx-row">
+          <span class="n">02</span>
+          <div><b>Top catalysts</b><small>What the market may be misreading</small></div>
+        </div>
+        <div class="nx-row">
+          <span class="n">03</span>
+          <div><b>Structured setups</b><small>Levels, invalidation, conviction</small></div>
+        </div>
+        <div class="nx-pf">Illustrative sample · not live data</div>
+      </div>
+    </div>
+  )
+}
+
+{
+  id === 'hotelpulse' && (
+    <div class="cover cover-hotel" aria-hidden="true">
+      <div class="hp-top">
+        <span class="hp-brand">HotelPulse</span>
+        <span class="hp-status"><i /> Offline · still working</span>
+      </div>
+      <div class="hp-board">
+        {rooms.map((room) => <div class={`hp-room ${room.state}`}>{room.n}</div>)}
+      </div>
+      <div class="hp-sync">
+        <span>Sync queue</span><b>3 changes waiting</b><span class="ic">↻</span>
+      </div>
+    </div>
+  )
+}
+
+{
+  id === 'kindling' && (
+    <div class="cover cover-kindling" aria-hidden="true">
+      <div class="kd-top">
+        <span class="kd-brand">Kindling</span>
+        <span class="kd-langs">EN · Pidgin · Yoruba · Igbo · Hausa</span>
+      </div>
+      <div class="kd-chat">
+        <div class="bubble in">Customer: How much for 50 bags of rice?</div>
+        <div class="bubble out">
+          Thanks for asking! It’s <mark>[CHECK: price]</mark> for 50 bags — want me to reserve them?
+        </div>
+      </div>
+      <div class="kd-note">
+        <span>Draft waits for facts</span><b>Never invents</b>
+      </div>
+    </div>
+  )
+}
+
+{
+  id === 'trudom' && (
+    <div class="cover cover-trudom" aria-hidden="true">
+      <div class="tr-top">
+        <span class="tr-brand">Trudom</span>
+        <span class="tr-tag">Sales ledger</span>
+      </div>
+      <div class="tr-card">
+        <div class="tr-row"><span>Unit A-12 · Payment plan</span><span class="sample">Sample</span></div>
+        <div class="tr-big">Installment 04 <span>/ 12</span></div>
+        <div class="tr-bar"><i /></div>
+        <div class="tr-sign"><span>Maker ✓</span><span>Checker ✓</span><span>Reversible</span></div>
+      </div>
+      <span class="tr-stamp">Audited</span>
+    </div>
+  )
+}

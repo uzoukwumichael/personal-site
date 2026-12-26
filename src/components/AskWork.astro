@@ -1,0 +1,122 @@
+---
+import { askQuestions } from '../data/site';
+
+const noiseBars = [
+  { h: 18, o: 0.55 },
+  { h: 9, o: 0.32 },
+  { h: 21, o: 0.5 },
+  { h: 6, o: 0.25 },
+  { h: 14, o: 0.42 },
+  { h: 22, o: 0.6 },
+  { h: 11, o: 0.3 },
+  { h: 17, o: 0.48 },
+  { h: 8, o: 0.28 },
+  { h: 19, o: 0.44 },
+  { h: 12, o: 0.34 },
+  { h: 7, o: 0.22 },
+  { h: 15, o: 0.45 },
+  { h: 10, o: 0.3 },
+  { h: 20, o: 0.5 },
+  { h: 13, o: 0.36 },
+  { h: 9, o: 0.28 },
+  { h: 16, o: 0.4 },
+  { h: 12, o: 0.34 },
+  { h: 14, o: 1, s: true },
+  { h: 17, o: 1, s: true },
+  { h: 19, o: 1, s: true },
+  { h: 18, o: 1, s: true },
+  { h: 21, o: 1, s: true },
+  { h: 22, o: 1, s: true },
+  { h: 22, o: 1, s: true },
+];
+---
+
+<aside class="terminal" id="ask" aria-label="Ask my work — interactive terminal">
+  <div class="term-head">
+    <div class="dots" aria-hidden="true"><i></i><i></i><i></i></div>
+    <span class="title">ask-work.terminal — uzoukwu@signal</span>
+    <span class="ver">v2026.12</span>
+  </div>
+
+  <div class="term-body">
+    <div class="tline"><span class="prompt">$</span> whoami</div>
+    <div class="tout">uzoukwu michael — founder / programmer / writer</div>
+
+    <div class="tline"><span class="prompt">$</span> cat thesis.txt</div>
+    <div class="tout quote">“Markets usually served last deserve software built like it matters.”</div>
+
+    <div class="tline"><span class="prompt">$</span> nexus --status</div>
+    <div class="tout">
+      <span class="warn">● RELAUNCHING</span> — daily briefings, 7 regional editions, fill-aware trade setups
+    </div>
+
+    <div class="term-ask">
+      <div class="tline"><span class="prompt">$</span> ask <span class="cursor" aria-hidden="true">▌</span></div>
+      <div class="chips" role="group" aria-label="Questions to ask about my work">
+        {askQuestions.map((item) => (
+          <button type="button" data-answer={item.answer} aria-pressed="false">{item.question}</button>
+        ))}
+      </div>
+      <div class="answer" id="askAnswer">
+        Pick a question. Answers are short and scripted for now — written from real project notes, not generated live.
+      </div>
+      <p class="sr-only" id="askLive" role="status" aria-live="polite"></p>
+      <noscript>
+        <p class="nojs-note">JavaScript is off, so the chips are resting. The rest of the page works fine without it.</p>
+      </noscript>
+    </div>
+  </div>
+
+  <div class="term-foot" aria-hidden="true">
+    <span>NOISE</span>
+    <div class="bars">
+      {noiseBars.map((bar) => (
+        <i class={bar.s ? 's' : undefined} style={`--h:${bar.h}px;--o:${bar.o}`}></i>
+      ))}
+    </div>
+    <span class="sig">SIGNAL</span>
+  </div>
+</aside>
+
+<script>
+  const root = document.getElementById('ask');
+  if (root) {
+    const chips = Array.from(root.querySelectorAll<HTMLButtonElement>('.chips button'));
+    const answer = root.querySelector<HTMLElement>('#askAnswer');
+    const live = root.querySelector<HTMLElement>('#askLive');
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let timer = 0;
+
+    const showAnswer = (text: string) => {
+      window.clearInterval(timer);
+      if (live) live.textContent = text;
+      if (!answer) return;
+      if (reduce) {
+        answer.textContent = text;
+        return;
+      }
+      let i = 0;
+      answer.textContent = '';
+      timer = window.setInterval(() => {
+        i += 2;
+        answer.textContent = text.slice(0, i);
+        if (i >= text.length) {
+          window.clearInterval(timer);
+          answer.textContent = text;
+        }
+      }, 10);
+    };
+
+    chips.forEach((chip) => {
+      chip.addEventListener('click', () => {
+        chips.forEach((other) => {
+          other.classList.remove('active');
+          other.setAttribute('aria-pressed', 'false');
+        });
+        chip.classList.add('active');
+        chip.setAttribute('aria-pressed', 'true');
+        showAnswer(chip.getAttribute('data-answer') ?? '');
+      });
+    });
+  }
+</script>

@@ -1,0 +1,159 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { projects, shelf, site } from '../../data/site';
+import { formatFullDate, readingTime, sortByDateDesc } from '../../lib/format';
+import '../../styles/writing.css';
+
+const essays = sortByDateDesc(await getCollection('essays'));
+const items = essays.map((entry) => ({
+  id: entry.id,
+  title: entry.data.title,
+  standfirst: entry.data.standfirst,
+  kicker: entry.data.kicker,
+  startHere: entry.data.startHere,
+  fullDate: formatFullDate(entry.data.date),
+  minutes: readingTime(entry.body),
+}));
+const latest = items[0];
+
+const notebookProjects = projects.map((project) => ({
+  name: project.title,
+  note: project.description,
+  href: project.id === 'trudom' ? undefined : project.link.href,
+}));
+
+const shelfItems = shelf.map((item) => ({
+  name: item.name,
+  note: item.note,
+  href: 'href' in item ? item.href : undefined,
+}));
+---
+
+<BaseLayout
+  title="Writing — Uzoukwu Michael"
+  description="Essays by Uzoukwu Michael on markets, AI and building products for markets that are usually served last."
+  path="/writing/"
+  bodyClass="notebook-body"
+>
+  <main class="notebook" id="main">
+    <header class="nb-top">
+      <img src="/avatar.jpg" width="68" height="68" alt="Uzoukwu Michael" />
+      <div>
+        <h1>Uzoukwu Michael</h1>
+        <div class="nb-sub">Founder &amp; programmer · Imo State, Nigeria</div>
+        <div class="nb-sub"><a href="/">← Main site</a> · <a href="/rss.xml">RSS</a></div>
+      </div>
+    </header>
+
+    {latest && (
+      <div class="nb-new">
+        <b>New:</b> <a href={`/writing/${latest.id}/`}>{latest.title}</a>
+        <span class="nb-small">
+          Building AI for a market most people ignore?{' '}
+          <a href={site.linkedin} target="_blank" rel="noopener">Tell me about it.</a>
+        </span>
+      </div>
+    )}
+
+    <p class="nb-intro">
+      I’m Uzoukwu Michael, a founder and programmer in Imo State, Nigeria. I’m the founder and CEO
+      of Nexus Intelligence, where I turn market noise into clear, structured briefings for African
+      and global investors. I build the products myself — product, frontend, backend, AI and
+      go-to-market.
+    </p>
+
+    <p>
+      Alongside Nexus, I’ve built software for hotels, small shops, property developers and Nigerian
+      public data. I write here about building for markets that are usually served last.
+    </p>
+
+    <p><b>If you’re new, start with these:</b></p>
+    <ul class="nb-start">
+      {items.map((essay) => (
+        <li>
+          <a href={`/writing/${essay.id}/`}>{essay.title}</a>{' '}
+          <span class="nb-meta">({essay.minutes})</span>
+        </li>
+      ))}
+    </ul>
+
+    <h2>Essays</h2>
+    <ul class="nb-plain nb-essays">
+      {items.map((essay) => (
+        <li>
+          <a href={`/writing/${essay.id}/`}>{essay.title}</a>
+          <br />
+          <span class="nb-meta">{essay.fullDate} · {essay.kicker}</span>
+        </li>
+      ))}
+    </ul>
+
+    <h2>Projects</h2>
+    <ul class="nb-plain nb-projects">
+      {notebookProjects.map((project) => (
+        <li>
+          {project.href ? (
+            <b><a href={project.href}>{project.name}</a></b>
+          ) : (
+            <b>{project.name}</b>
+          )}{' '}
+          — <span>{project.note}</span>
+        </li>
+      ))}
+      {shelfItems.map((item) => (
+        <li>
+          {item.href ? (
+            <b><a href={item.href} target="_blank" rel="noopener">{item.name}</a></b>
+          ) : (
+            <b>{item.name}</b>
+          )}{' '}
+          — <span>{item.note}</span>
+        </li>
+      ))}
+    </ul>
+    <p class="nb-note">
+      More on <a href={site.github} target="_blank" rel="noopener">GitHub</a>.
+    </p>
+
+    <h2>Now</h2>
+    <p class="nb-meta nb-now-date">December 2026</p>
+    <p>
+      I’m relaunching Nexus Intelligence, looking for the first hotel pilots for HotelPulse and
+      design partners for Trudom, and trying to write something every week. If you want to argue
+      with something on this site, message me on LinkedIn. That’s usually how the good
+      conversations start.
+    </p>
+
+    <h2>About</h2>
+    <p>
+      Uzoukwu Michael is a founder and programmer in Imo State, Nigeria. He is the founder and CEO
+      of Nexus Intelligence, an AI-powered market intelligence platform for African and global
+      investors. His work spans product strategy, frontend engineering, AI integrations and
+      go-to-market. He builds the products he writes about, usually end-to-end and usually solo.
+    </p>
+
+    <h2>Contact</h2>
+    <dl class="nb-contact">
+      <dt>LinkedIn</dt>
+      <dd>
+        <a href={site.linkedin} target="_blank" rel="noopener">linkedin.com/in/uzoukwumichael</a>
+      </dd>
+      <dt>GitHub</dt>
+      <dd>
+        <a href={site.github} target="_blank" rel="noopener">github.com/uzoukwumichael</a>
+      </dd>
+      <dt>RSS</dt>
+      <dd><a href="/rss.xml">Subscribe to the essays</a></dd>
+    </dl>
+    <p class="nb-contact-note">
+      I like hearing from people building hard things in overlooked markets — and from anyone who
+      thinks I’m wrong about something I wrote.
+    </p>
+
+    <div class="nb-foot">
+      © 2026 Uzoukwu Michael · Imo State, Nigeria<br />
+      No JavaScript, no trackers, no cookies. <a href="/">Main site</a> · <a href="/rss.xml">RSS</a>
+    </div>
+  </main>
+</BaseLayout>
