@@ -1,0 +1,409 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { getNow } from '../../lib/server/settings';
+
+const now = getNow();
+
+// The heading is stored as sanitized HTML (escaped text plus a tiny allowlist
+// of inline tags). Decode the entities once so the input shows what was typed.
+// The kicker is plain text and is shown as stored.
+const decodeEntities = (value: string) =>
+  value
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, '&');
+---
+
+<AdminLayout title="Now" active="now">
+  <header class="admin-head">
+    <div>
+      <div class="admin-kicker">Right now</div>
+      <h1>Now</h1>
+      <p class="admin-sub">
+        The “Now” block on the home page and in the Notebook — what you are building, reading and
+        open to at the moment. Changes go live as soon as you save.
+      </p>
+    </div>
+    <div class="admin-actions">
+      <a class="admin-btn" href="/#now" target="_blank" rel="noopener">View on home ↗</a>
+    </div>
+  </header>
+
+  <form id="nowForm" novalidate>
+    <div class="now-grid">
+      <div class="editor-col">
+        <section class="admin-card" aria-labelledby="now-fields-heading">
+          <div class="admin-card-head">
+            <h2 id="now-fields-heading">Content</h2>
+            <span class="editor-state" data-now-state style="font: 600 9px/1.3 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted);">Saved</span>
+          </div>
+
+          <div class="form-stack">
+            <div class="field">
+              <label for="now-kicker">
+                Kicker
+                <span class="char-count" data-now-counter="kicker" data-max="80">0 / 80</span>
+              </label>
+              <input id="now-kicker" type="text" maxlength="80" value={now.kicker} placeholder="Right now · December 2026" />
+              <span class="hint">Tiny label above the heading. Defaults to “Right now · …”.</span>
+            </div>
+
+            <div class="field">
+              <label for="now-heading">
+                Heading
+                <span class="char-count" data-now-counter="heading" data-max="160">0 / 160</span>
+              </label>
+              <input
+                id="now-heading"
+                type="text"
+                maxlength="160"
+                value={decodeEntities(now.heading)}
+                placeholder="What has your attention this month?"
+              />
+              <span class="hint">
+                One sentence. Wrap words in <code>&lt;em&gt;…&lt;/em&gt;</code> to highlight them in lime, like
+                <code>&lt;em&gt;focus.&lt;/em&gt;</code> Other HTML is shown as plain text.
+              </span>
+            </div>
+
+            <div class="field">
+              <label for="now-paragraph">
+                Paragraph
+                <span class="char-count" data-now-counter="paragraph" data-max="700">0 / 700</span>
+              </label>
+              <textarea id="now-paragraph" rows="6" maxlength="700" placeholder="Two or three honest sentences about what you are doing now.">{now.paragraph}</textarea>
+            </div>
+
+            <div class="field">
+              <span class="label">Facts <span class="opt" data-fact-count></span></span>
+              <div class="fact-rows" data-fact-rows>
+                {
+                  now.facts.map((fact) => (
+                    <div class="fact-row" data-fact-row>
+                      <input type="text" maxlength="32" value={fact.label} placeholder="Label (e.g. Building)" aria-label="Fact label" data-fact-label />
+                      <input type="text" maxlength="110" value={fact.value} placeholder="Value" aria-label="Fact value" data-fact-value />
+                      <button class="admin-btn small ghost" type="button" data-remove-fact aria-label="Remove fact">✕</button>
+                    </div>
+                  ))
+                }
+              </div>
+              <div>
+                <button class="admin-btn small" type="button" data-add-fact>+ Add fact</button>
+              </div>
+              <span class="hint">Up to five label/value rows. At least one is required.</span>
+            </div>
+
+            <div class="field">
+              <label for="now-openers">
+                Openers
+                <span class="char-count" data-now-counter="openers" data-max="200">0 / 200</span>
+              </label>
+              <input
+                id="now-openers"
+                type="text"
+                maxlength="200"
+                value={now.openers}
+                placeholder="Best openers right now: hotel pilots, design partners, GTM arguments."
+              />
+              <span class="hint">Closing line. The site adds the “Start a conversation” link after it.</span>
+            </div>
+
+            <div class="admin-actions">
+              <button class="admin-btn primary" type="submit" data-save-now>Save Now</button>
+              <span class="hint">Or press Ctrl / ⌘ + S.</span>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="editor-col">
+        <section aria-labelledby="now-preview-heading">
+          <div class="admin-card-head" style="margin-bottom: 10px;">
+            <h2 id="now-preview-heading" style="font-weight: 700; font-size: 1.12rem; letter-spacing: -0.025em;">Live preview</h2>
+            <span class="hint">Approximate — the home page styles it</span>
+          </div>
+          <div class="now-preview-card" aria-live="polite">
+            <div class="np-kicker" data-preview-kicker></div>
+            <h2 data-preview-heading></h2>
+            <p data-preview-paragraph></p>
+            <dl class="now-preview-facts" data-preview-facts></dl>
+            <p class="np-openers" data-preview-openers></p>
+          </div>
+        </section>
+
+        <section class="admin-card" aria-labelledby="now-tips-heading">
+          <div class="admin-card-head">
+            <h2 id="now-tips-heading">Keeping Now honest</h2>
+          </div>
+          <ul style="margin: 0; padding-left: 1.15em; font-size: 13.5px; line-height: 1.6; color: var(--muted);">
+            <li style="margin-bottom: 6px;"><b style="color: var(--ink);">Update it monthly.</b> A stale Now section is worse than none.</li>
+            <li style="margin-bottom: 6px;"><b style="color: var(--ink);">Keep facts concrete.</b> Building, reading, listening, open to — the things a visitor could actually ask about.</li>
+            <li><b style="color: var(--ink);">Same text in two places.</b> This block feeds the home page and the Notebook (/writing/), so you only edit it once.</li>
+          </ul>
+        </section>
+      </div>
+    </div>
+  </form>
+</AdminLayout>
+
+<script>
+  import { api, toast } from '../../scripts/admin';
+
+  type NowPayload = {
+    kicker: string;
+    heading: string;
+    paragraph: string;
+    facts: { label: string; value: string }[];
+    openers: string;
+  };
+
+  const form = document.getElementById('nowForm') as HTMLFormElement;
+  const kickerInput = document.getElementById('now-kicker') as HTMLInputElement;
+  const headingInput = document.getElementById('now-heading') as HTMLInputElement;
+  const paragraphInput = document.getElementById('now-paragraph') as HTMLTextAreaElement;
+  const openersInput = document.getElementById('now-openers') as HTMLInputElement;
+  const factRows = form.querySelector<HTMLElement>('[data-fact-rows]')!;
+  const addFactBtn = form.querySelector<HTMLButtonElement>('[data-add-fact]')!;
+  const saveBtn = form.querySelector<HTMLButtonElement>('[data-save-now]')!;
+  const stateEl = form.querySelector<HTMLElement>('[data-now-state]')!;
+  const factCountEl = form.querySelector<HTMLElement>('[data-fact-count]')!;
+
+  const pvKicker = form.querySelector<HTMLElement>('[data-preview-kicker]')!;
+  const pvHeading = form.querySelector<HTMLElement>('[data-preview-heading]')!;
+  const pvParagraph = form.querySelector<HTMLElement>('[data-preview-paragraph]')!;
+  const pvFacts = form.querySelector<HTMLElement>('[data-preview-facts]')!;
+  const pvOpeners = form.querySelector<HTMLElement>('[data-preview-openers]')!;
+
+  const MAX_FACTS = 5;
+
+  /** Same allowlist as the server: escape everything, then restore a few inline tags. */
+  function sanitizeInline(input: string): string {
+    const escaped = input
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+    return escaped.replace(/&lt;(\/?)(em|b|i|strong|br)\s*(\/?)&gt;/gi, (_m, slash: string, tag: string, selfClose: string) => {
+      const lower = tag.toLowerCase();
+      if (lower === 'br') return '<br />';
+      return `<${slash}${lower}${selfClose ? ' /' : ''}>`;
+    });
+  }
+
+  function rows(): HTMLElement[] {
+    return Array.from(factRows.querySelectorAll<HTMLElement>('[data-fact-row]'));
+  }
+
+  function collectFacts(): { label: string; value: string }[] {
+    return rows()
+      .map((row) => ({
+        label: row.querySelector<HTMLInputElement>('[data-fact-label]')?.value.trim() ?? '',
+        value: row.querySelector<HTMLInputElement>('[data-fact-value]')?.value.trim() ?? '',
+      }))
+      .filter((fact) => fact.label && fact.value);
+  }
+
+  function buildPayload(): NowPayload {
+    return {
+      kicker: kickerInput.value.trim(),
+      heading: headingInput.value.trim(),
+      paragraph: paragraphInput.value.trim(),
+      facts: collectFacts().slice(0, MAX_FACTS),
+      openers: openersInput.value.trim(),
+    };
+  }
+
+  let baseline = JSON.stringify(buildPayload());
+
+  function refreshState() {
+    stateEl.textContent = JSON.stringify(buildPayload()) === baseline ? 'Saved' : 'Unsaved changes';
+  }
+
+  function updateCounters() {
+    const values: Record<string, string> = {
+      kicker: kickerInput.value,
+      heading: headingInput.value,
+      paragraph: paragraphInput.value,
+      openers: openersInput.value,
+    };
+    form.querySelectorAll<HTMLElement>('[data-now-counter]').forEach((el) => {
+      const name = el.dataset.nowCounter!;
+      const max = Number(el.dataset.max || 0);
+      const len = (values[name] ?? '').length;
+      el.textContent = `${len} / ${max}`;
+      el.classList.toggle('is-over', len > max);
+    });
+  }
+
+  function updatePreview() {
+    const payload = buildPayload();
+    pvKicker.textContent = payload.kicker || 'Right now';
+    const safeHeading = sanitizeInline(payload.heading);
+    pvHeading.innerHTML = safeHeading || '<span style="opacity:0.35;">Your heading appears here…</span>';
+    pvParagraph.textContent = payload.paragraph || 'Your paragraph appears here.';
+    pvFacts.textContent = '';
+    for (const fact of payload.facts) {
+      const row = document.createElement('div');
+      const dt = document.createElement('dt');
+      dt.textContent = fact.label;
+      const dd = document.createElement('dd');
+      dd.textContent = fact.value;
+      row.append(dt, dd);
+      pvFacts.appendChild(row);
+    }
+    pvOpeners.textContent = payload.openers || '';
+    pvOpeners.hidden = !payload.openers;
+  }
+
+  function syncFactControls() {
+    const all = rows();
+    all.forEach((row) => {
+      const btn = row.querySelector<HTMLButtonElement>('[data-remove-fact]');
+      if (btn) btn.disabled = all.length <= 1;
+    });
+    addFactBtn.disabled = all.length >= MAX_FACTS;
+    factCountEl.textContent = `${all.length} of ${MAX_FACTS} max`;
+  }
+
+  function createFactRow(label = '', value = ''): HTMLElement {
+    const row = document.createElement('div');
+    row.className = 'fact-row';
+    row.dataset.factRow = '';
+
+    const labelInput = document.createElement('input');
+    labelInput.type = 'text';
+    labelInput.maxLength = 32;
+    labelInput.value = label;
+    labelInput.placeholder = 'Label (e.g. Building)';
+    labelInput.setAttribute('aria-label', 'Fact label');
+    labelInput.dataset.factLabel = '';
+
+    const valueInput = document.createElement('input');
+    valueInput.type = 'text';
+    valueInput.maxLength = 110;
+    valueInput.value = value;
+    valueInput.placeholder = 'Value';
+    valueInput.setAttribute('aria-label', 'Fact value');
+    valueInput.dataset.factValue = '';
+
+    const remove = document.createElement('button');
+    remove.className = 'admin-btn small ghost';
+    remove.type = 'button';
+    remove.dataset.removeFact = '';
+    remove.setAttribute('aria-label', 'Remove fact');
+    remove.textContent = '✕';
+
+    row.append(labelInput, valueInput, remove);
+    return row;
+  }
+
+  function onChanged() {
+    updateCounters();
+    updatePreview();
+    refreshState();
+  }
+
+  form.addEventListener('input', onChanged);
+
+  addFactBtn.addEventListener('click', () => {
+    if (rows().length >= MAX_FACTS) return;
+    const row = createFactRow();
+    factRows.appendChild(row);
+    syncFactControls();
+    updatePreview();
+    refreshState();
+    row.querySelector<HTMLInputElement>('[data-fact-label]')?.focus();
+  });
+
+  factRows.addEventListener('click', (event) => {
+    const btn = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-remove-fact]');
+    if (!btn) return;
+    const all = rows();
+    if (all.length <= 1) return;
+    btn.closest('[data-fact-row]')?.remove();
+    syncFactControls();
+    onChanged();
+  });
+
+  let saving = false;
+
+  async function save() {
+    if (saving) return;
+    const payload = buildPayload();
+
+    if (!payload.heading) {
+      toast('Add a heading for the Now section.', 'error');
+      headingInput.focus();
+      return;
+    }
+    if (!payload.paragraph) {
+      toast('Add a short paragraph for the Now section.', 'error');
+      paragraphInput.focus();
+      return;
+    }
+    const incomplete = rows().some((row) => {
+      const label = row.querySelector<HTMLInputElement>('[data-fact-label]')?.value.trim() ?? '';
+      const value = row.querySelector<HTMLInputElement>('[data-fact-value]')?.value.trim() ?? '';
+      return Boolean(label) !== Boolean(value);
+    });
+    if (incomplete) {
+      toast('One of the facts is missing its label or value. Fill both, or remove the row.', 'error');
+      return;
+    }
+    if (payload.facts.length < 1) {
+      toast('Keep at least one complete fact (label and value).', 'error');
+      return;
+    }
+
+    saving = true;
+    saveBtn.disabled = true;
+    const label = saveBtn.textContent;
+    saveBtn.textContent = 'Saving…';
+    try {
+      const result = await api<{ now: NowPayload }>('/api/admin/now', { method: 'PUT', json: payload });
+      // Reflect the stored (sanitized) heading/kicker without double-escaping:
+      // the server returns HTML-escaped text, so decode back to what was typed.
+      baseline = JSON.stringify({
+        kicker: payload.kicker,
+        heading: payload.heading,
+        paragraph: payload.paragraph,
+        facts: payload.facts,
+        openers: payload.openers,
+      });
+      refreshState();
+      updatePreview();
+      toast('Now saved — it is live on the home page and in the Notebook.', 'ok');
+      void result;
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'Could not save Now.', 'error');
+    } finally {
+      saving = false;
+      saveBtn.disabled = false;
+      saveBtn.textContent = label;
+    }
+  }
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    save();
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+      event.preventDefault();
+      save();
+    }
+  });
+
+  window.addEventListener('beforeunload', (event) => {
+    if (JSON.stringify(buildPayload()) === baseline) return;
+    event.preventDefault();
+  });
+
+  // Init
+  syncFactControls();
+  updateCounters();
+  updatePreview();
+  refreshState();
+</script>

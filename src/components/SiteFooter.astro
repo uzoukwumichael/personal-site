@@ -1,37 +1,235 @@
 ---
-import { site } from '../data/site';
+import { site, socials } from '../data/site';
+import { CONTACT_TOPICS } from '../lib/server/messages';
+import SocialIcon from './SocialIcon.astro';
+
+interface Props {
+  onHome?: boolean;
+}
+
+const { onHome = false } = Astro.props;
+void onHome;
 ---
+
+<section class="socials-section" id="socials" aria-labelledby="socials-title">
+  <div class="sec-top socials-top">
+    <div>
+      <div class="kicker">Find me</div>
+      <h2 id="socials-title">Where the work <em>happens out loud.</em></h2>
+    </div>
+    <div class="work-side">
+      <p>
+        Essays live here. The arguments about them usually start on LinkedIn or X. Pictures from the
+        desk and the build go to Instagram, and WhatsApp is fastest for something concrete.
+      </p>
+    </div>
+  </div>
+  <ul class="social-grid">
+    {
+      socials.map((social) => (
+        <li>
+          <a
+            class="social-card"
+            href={social.href}
+            target={social.external ? '_blank' : undefined}
+            rel={social.external ? 'noopener' : undefined}
+          >
+            <span class="social-ic">
+              <SocialIcon id={social.id} size={17} />
+            </span>
+            <span class="social-body">
+              <span class="social-label">
+                {social.label}
+                <span class="social-handle">{social.handle}</span>
+              </span>
+              <span class="social-blurb">{social.blurb}</span>
+            </span>
+            <span class="social-arrow" aria-hidden="true">{social.external ? '↗' : '→'}</span>
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</section>
 
 <footer class="site-footer" id="contact">
   <div class="cta">
     <div class="cta-main">
       <div class="cta-kicker">Start a conversation</div>
       <h2>Building something for a market people overlook? <em>Tell me about it.</em></h2>
-    </div>
-    <div class="cta-side">
-      <p>
-        LinkedIn is the best way to reach me right now. Tell me what’s broken, who feels it, and why
-        the existing tools don’t cut it.
+      <p class="cta-lede">
+        Hotel pilots for HotelPulse, design partners for Trudom, or a GTM argument you think I have
+        wrong. Tell me what is broken, who feels it, and why the existing tools do not cut it.
       </p>
-      <div class="btns">
-        <a class="btn btn-white" href={site.linkedin} target="_blank" rel="noopener">
-          Message me on LinkedIn <span class="arr" aria-hidden="true">↗</span>
-        </a>
-        <a class="btn btn-ghostw" href={site.github} target="_blank" rel="noopener">
-          GitHub <span class="arr" aria-hidden="true">↗</span>
-        </a>
-      </div>
+      <ul class="cta-direct">
+        <li>
+          <span>Email</span>
+          <a href={`mailto:${site.email}`}>{site.email}</a>
+        </li>
+        <li>
+          <span>WhatsApp</span>
+          <a href={site.whatsapp} target="_blank" rel="noopener">{site.whatsappDisplay}</a>
+        </li>
+        <li>
+          <span>LinkedIn</span>
+          <a href={site.linkedin} target="_blank" rel="noopener">in/uzoukwumichael</a>
+        </li>
+      </ul>
+    </div>
+
+    <div class="cta-form">
+      <form class="contact-form" id="contactForm" novalidate>
+        <div class="cf-head">
+          <b>Send a message</b>
+          <span>Lands in my inbox. I usually reply within two working days.</span>
+        </div>
+        <div class="cf-row">
+          <label class="cf-field">
+            <span>Name</span>
+            <input type="text" name="name" autocomplete="name" maxlength="80" required placeholder="Your name" />
+          </label>
+          <label class="cf-field">
+            <span>Email</span>
+            <input type="email" name="email" autocomplete="email" maxlength="160" required placeholder="you@example.com" />
+          </label>
+        </div>
+        <label class="cf-field">
+          <span>What is it about?</span>
+          <select name="topic">
+            {CONTACT_TOPICS.map((topic) => <option value={topic}>{topic}</option>)}
+          </select>
+        </label>
+        <label class="cf-field">
+          <span>Message</span>
+          <textarea name="message" rows="4" maxlength="4000" required placeholder="What are you building, and where is it stuck?"></textarea>
+        </label>
+        <div class="cf-hp" aria-hidden="true">
+          <label>Leave this field empty <input type="text" name="website" tabindex="-1" autocomplete="off" /></label>
+        </div>
+        <input type="hidden" name="startedAt" value="" />
+        <div class="cf-actions">
+          <button class="btn btn-blue" type="submit">
+            <span data-send-label>Send message</span>
+            <span class="arr" aria-hidden="true">→</span>
+          </button>
+          <p class="cf-status" data-contact-status role="status" aria-live="polite"></p>
+        </div>
+        <noscript>
+          <p class="cf-noscript">
+            The form needs JavaScript. You can email <a href={`mailto:${site.email}`}>{site.email}</a> directly.
+          </p>
+        </noscript>
+      </form>
     </div>
   </div>
 
   <div class="footer-bottom">
     <span>© 2026 Uzoukwu Michael · Imo State, Nigeria</span>
-    <nav class="socials" aria-label="Footer">
+    <nav class="footer-links" aria-label="Footer">
       <a href="/writing/">Writing</a>
+      <a href="/signal/">Signal</a>
       <a href="/rss.xml">RSS</a>
       <a href={site.linkedin} target="_blank" rel="noopener">LinkedIn</a>
+      <a href={site.x} target="_blank" rel="noopener">X</a>
       <a href={site.github} target="_blank" rel="noopener">GitHub</a>
+      <button type="button" class="install-link" data-install-app hidden>
+        Install app <span aria-hidden="true">↓</span>
+      </button>
     </nav>
     <span>Updated {site.updated} · UTC+1</span>
   </div>
 </footer>
+
+<script>
+  // ---- Contact form --------------------------------------------------------
+  const form = document.getElementById('contactForm') as HTMLFormElement | null;
+  if (form) {
+    const startedField = form.querySelector<HTMLInputElement>('input[name="startedAt"]');
+    const statusEl = form.querySelector<HTMLElement>('[data-contact-status]');
+    const submitBtn = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+    const sendLabel = form.querySelector<HTMLElement>('[data-send-label]');
+    const stamp = () => {
+      if (startedField) startedField.value = String(Date.now());
+    };
+    stamp();
+
+    const setStatus = (text: string, tone: 'ok' | 'error' | '') => {
+      if (!statusEl) return;
+      statusEl.textContent = text;
+      statusEl.dataset.tone = tone;
+    };
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (!submitBtn) return;
+
+      const data = new FormData(form);
+      const payload = {
+        name: String(data.get('name') ?? '').trim(),
+        email: String(data.get('email') ?? '').trim(),
+        topic: String(data.get('topic') ?? ''),
+        message: String(data.get('message') ?? '').trim(),
+        website: String(data.get('website') ?? ''),
+        startedAt: Number(startedField?.value || Date.now()),
+      };
+
+      // Quick client-side hints first; the server is the real validator.
+      if (payload.name.length < 2) return setStatus('Tell me your name (at least 2 characters).', 'error');
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(payload.email)) return setStatus('That email address does not look right.', 'error');
+      if (payload.message.length < 10) return setStatus('Add a little more detail (at least 10 characters).', 'error');
+
+      submitBtn.disabled = true;
+      if (sendLabel) sendLabel.textContent = 'Sending';
+      setStatus('', '');
+      try {
+        const response = await fetch('/api/contact', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const result = (await response.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+        if (!response.ok || !result?.ok) {
+          setStatus(result?.error || 'Could not send that just now. Try again, or email me directly.', 'error');
+          return;
+        }
+        form.reset();
+        stamp();
+        setStatus('Message sent. It is in my inbox — I usually reply within two working days.', 'ok');
+      } catch {
+        setStatus('That did not go through — check your connection, or email me directly.', 'error');
+      } finally {
+        submitBtn.disabled = false;
+        if (sendLabel) sendLabel.textContent = 'Send message';
+      }
+    });
+  }
+
+  // ---- PWA install button --------------------------------------------------
+  const installBtn = document.querySelector<HTMLButtonElement>('[data-install-app]');
+  if (installBtn) {
+    const show = () => {
+      installBtn.hidden = false;
+    };
+    window.addEventListener('um:installable', show);
+    window.addEventListener('um:installed', () => {
+      installBtn.hidden = true;
+    });
+    if (window.__umInstallPrompt) show();
+
+    installBtn.addEventListener('click', async () => {
+      const prompt = window.__umInstallPrompt;
+      if (!prompt) {
+        installBtn.hidden = true;
+        return;
+      }
+      window.__umInstallPrompt = null;
+      await prompt.prompt();
+      try {
+        await prompt.userChoice;
+      } catch {
+        // Dismissed.
+      }
+      installBtn.hidden = true;
+    });
+  }
+</script>

@@ -1,0 +1,67 @@
+---
+import SiteLayout from '../../layouts/SiteLayout.astro';
+import SignalCard from '../../components/SignalCard.astro';
+import { socials } from '../../data/site';
+import { listFeed } from '../../lib/server/feed';
+import { signalCollectionGraph } from '../../lib/schema';
+import '../../styles/home.css';
+import '../../styles/sections.css';
+
+const origin = Astro.locals.origin;
+const items = listFeed({ limit: 60 });
+
+const photos = items.filter((item) => item.kind === 'image').length;
+const clips = items.filter((item) => item.kind === 'video').length;
+const counts = [`${items.length} ${items.length === 1 ? 'update' : 'updates'}`];
+if (photos) counts.push(`${photos} ${photos === 1 ? 'photo' : 'photos'}`);
+if (clips) counts.push(`${clips} ${clips === 1 ? 'clip' : 'clips'}`);
+const followIds = new Set(['x', 'linkedin', 'instagram']);
+const follow = socials.filter((social) => followIds.has(social.id));
+---
+
+<SiteLayout
+  title="Signal — Uzoukwu Michael"
+  description="Short notes, pictures and video clips from Uzoukwu Michael: what he is building, researching and arguing about between essays."
+  path="/signal/"
+  active="signal"
+  jsonLd={signalCollectionGraph(origin, items)}
+>
+  <section class="signal-page" aria-labelledby="signal-title">
+    <header class="signal-page-head">
+      <p class="eyebrow">Signal · Notes, pictures and clips</p>
+      <h1 id="signal-title">Short updates from <em>the desk and the build.</em></h1>
+      <div class="signal-page-intro">
+        <p class="lede">
+          Between proper essays, things happen worth writing down before they become one: a build
+          that finally passed, a photo from the desk, a short clip, a line that does not fit anywhere
+          else yet. This is the archive, newest first.
+        </p>
+        <div class="signal-page-side">
+          <p>{counts.join(' · ')}{items.length ? ' so far.' : '.'}</p>
+          <div class="signal-page-links">
+            <a href="/rss.xml">Essays RSS</a>
+            {
+              follow.map((social) => (
+                <a href={social.href} target="_blank" rel="noopener">
+                  {social.label} ↗
+                </a>
+              ))
+            }
+          </div>
+        </div>
+      </div>
+    </header>
+
+    {
+      items.length ? (
+        <div class="signal-grid signal-grid-archive">
+          {items.map((item) => (
+            <SignalCard item={item} />
+          ))}
+        </div>
+      ) : (
+        <p class="signal-empty">Nothing on Signal yet. The first note is on its way.</p>
+      )
+    }
+  </section>
+</SiteLayout>

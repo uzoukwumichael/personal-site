@@ -1,5 +1,7 @@
 ---
 import '../styles/global.css';
+import { site } from '../data/site';
+import { getOrigin } from '../lib/server/origin';
 
 interface Props {
   title: string;
@@ -8,6 +10,12 @@ interface Props {
   ogType?: 'website' | 'article';
   noindex?: boolean;
   publishedTime?: string;
+  modifiedTime?: string;
+  section?: string;
+  tags?: string[];
+  ogImage?: string;
+  ogImageAlt?: string;
+  jsonLd?: Record<string, unknown> | null;
   bodyClass?: string;
 }
 
@@ -18,51 +26,87 @@ const {
   ogType = 'website',
   noindex = false,
   publishedTime,
+  modifiedTime,
+  section,
+  tags = [],
+  ogImage,
+  ogImageAlt,
+  jsonLd = null,
   bodyClass,
 } = Astro.props;
 
-const siteOrigin = Astro.site ?? new URL('https://uzoukwumichael.github.io');
-const canonical = new URL(path, siteOrigin).href;
-const ogImage = new URL('/og.png', siteOrigin).href;
-const rssHref = new URL('/rss.xml', siteOrigin).href;
+const origin = Astro.locals.origin ?? getOrigin(Astro.url);
+const canonical = new URL(path, origin.endsWith('/') ? origin : `${origin}/`).href;
+const defaultOg = new URL('/og.png', origin).href;
+const image = ogImage ? (ogImage.startsWith('http') ? ogImage : new URL(ogImage, origin).href) : defaultOg;
+const imageAlt = ogImageAlt || 'Uzoukwu Michael — I build clarity into noisy markets.';
+const rssHref = new URL('/rss.xml', origin).href;
+const jsonLdString = jsonLd ? JSON.stringify(jsonLd).replace(/</g, '\\u003c') : null;
 ---
 
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
-    <meta name="robots" content={noindex ? 'noindex, follow' : 'index, follow'} />
+    {noindex ? <meta name="robots" content="noindex, nofollow" /> : <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />}
     <meta name="theme-color" content="#181510" />
-    <meta name="author" content="Uzoukwu Michael" />
+    <meta name="color-scheme" content="light" />
+    <meta name="author" content={site.name} />
+    <meta name="application-name" content="Uzoukwu Michael" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Uzoukwu M." />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="format-detection" content="telephone=no" />
+
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="alternate" type="application/rss+xml" title="Uzoukwu Michael — Writing" href={rssHref} />
+    <link rel="me" href={site.linkedin} />
+    <link rel="me" href={site.x} />
+    <link rel="me" href={site.instagram} />
+    <link rel="me" href={site.github} />
 
     <meta property="og:type" content={ogType} />
     <meta property="og:site_name" content="Uzoukwu Michael" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
-    <meta property="og:image" content={ogImage} />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Uzoukwu Michael — I build clarity into noisy markets." />
+    <meta property="og:image" content={image} />
+    {!ogImage && <meta property="og:image:width" content="1200" />}
+    {!ogImage && <meta property="og:image:height" content="630" />}
+    <meta property="og:image:alt" content={imageAlt} />
     <meta property="og:locale" content="en_GB" />
     {publishedTime && <meta property="article:published_time" content={publishedTime} />}
+    {modifiedTime && <meta property="article:modified_time" content={modifiedTime} />}
+    {section && <meta property="article:section" content={section} />}
+    {tags.map((tag) => <meta property="article:tag" content={tag} />)}
 
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:site" content="@UzoukwuMichael2" />
+    <meta name="twitter:creator" content="@UzoukwuMichael2" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
-    <meta name="twitter:image" content={ogImage} />
+    <meta name="twitter:image" content={image} />
+    <meta name="twitter:image:alt" content={imageAlt} />
     <meta name="generator" content={Astro.generator} />
 
+    {jsonLdString && <script is:inline type="application/ld+json" set:html={jsonLdString} />}
     <slot name="head" />
   </head>
   <body class={bodyClass}>
     <a class="skip-link" href="#main">Skip to content</a>
+    <div class="offline-pill" data-online-pill hidden role="status">Offline — showing saved pages</div>
     <slot />
+    <script>
+      import '../scripts/pwa';
+    </script>
   </body>
 </html>

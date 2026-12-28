@@ -7,18 +7,22 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "check": "astro check"
+    "check": "astro check",
+    "icons": "node scripts/generate-icons.mjs"
   },
   "dependencies": {
+    "@astrojs/node": "^11.2.2",
     "@astrojs/rss": "^4.0.20",
-    "@astrojs/sitemap": "^3.7.8",
     "@fontsource-variable/archivo": "^6.0.0",
     "@fontsource-variable/newsreader": "^5.3.1",
     "@fontsource/ibm-plex-mono": "^5.3.2",
-    "astro": "^7.5.3"
+    "astro": "^7.5.3",
+    "marked": "^18.4.4",
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
+    "@types/node": "^24.19.5",
     "typescript": "^6.0.0"
   }
 }

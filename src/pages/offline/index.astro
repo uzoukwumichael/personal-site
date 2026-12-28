@@ -1,0 +1,69 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import '../../styles/writing.css';
+---
+
+<BaseLayout
+  title="You’re offline — Uzoukwu Michael"
+  description="You are offline. Pages you have already opened are still saved on this device."
+  path="/offline/"
+  noindex={true}
+  bodyClass="essay-body"
+>
+  <div class="essay-sheet">
+    <header class="essay-bar">
+      <a class="brand" href="/" aria-label="Uzoukwu Michael — home">UM<span>.</span></a>
+      <nav class="essay-nav" aria-label="Page links">
+        <a href="/">Home</a>
+        <a href="/writing/">Writing</a>
+        <a href="/signal/">Signal</a>
+      </nav>
+    </header>
+    <main id="main">
+      <div class="offline-page">
+        <p class="code">Offline — No network</p>
+        <h1>The signal dropped. <em>This page is still here.</em></h1>
+        <p>
+          You are offline right now, so anything that needs the network — the assistant, the contact
+          form, fresh posts — will have to wait. Pages you already opened on this device are still
+          available.
+        </p>
+        <div class="offline-links">
+          <a href="/">
+            <b>Home</b>
+            <span>Work, GTM notes, Now</span>
+          </a>
+          <a href="/writing/">
+            <b>Writing</b>
+            <span>Essays and field notes</span>
+          </a>
+          <a href="/signal/">
+            <b>Signal</b>
+            <span>Notes, photos and clips</span>
+          </a>
+        </div>
+        <div class="offline-actions">
+          <button class="btn btn-solid" type="button" data-retry>
+            Try again <span class="arr" aria-hidden="true">→</span>
+          </button>
+          <a class="btn btn-ghost" href="/">Back to the home page</a>
+        </div>
+      </div>
+    </main>
+  </div>
+</BaseLayout>
+
+<script>
+  const retry = document.querySelector<HTMLButtonElement>('[data-retry]');
+  retry?.addEventListener('click', () => {
+    retry.disabled = true;
+    location.reload();
+  });
+
+  // If the browser served this page for a URL the visitor was trying to open,
+  // reload that URL once the connection returns. A direct visit to /offline/
+  // stays put.
+  window.addEventListener('online', () => {
+    if (location.pathname !== '/offline/') location.reload();
+  });
+</script>

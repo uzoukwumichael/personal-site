@@ -1,0 +1,818 @@
+---
+import AdminLayout from '../layouts/AdminLayout.astro';
+import type { Post } from '../lib/server/posts';
+
+interface Props {
+  post?: Post | null;
+}
+
+const { post = null } = Astro.props;
+const isNew = !post;
+const published = post?.status === 'published';
+const dateValue = post?.publishedAt ? post.publishedAt.slice(0, 10) : '';
+const tagsValue = post?.tags.join(', ') ?? '';
+---
+
+<AdminLayout title={isNew ? 'New post' : 'Edit post'} active="posts">
+  <form id="postForm" data-post-id={post?.id ?? ''} data-status={post?.status ?? 'draft'} novalidate>
+    <div class="editor-bar">
+      <h1>{isNew ? 'New post' : 'Edit post'}</h1>
+      <span class="badge" data-status-badge class={published ? 'published' : 'draft'}>
+        {published ? 'Live' : 'Draft'}
+      </span>
+      <span class="editor-state" data-editor-state>{isNew ? 'Not saved yet' : 'Saved'}</span>
+      <span class="spacer"></span>
+      {
+        !isNew && (
+          <a
+            class="admin-btn small ghost"
+            href={`/writing/${post!.slug}/`}
+            target="_blank"
+            rel="noopener"
+            data-view-link
+            hidden={!published}
+          >
+            View live ↗
+          </a>
+        )
+      }
+      <a class="admin-btn small ghost" href="/admin/posts">← All posts</a>
+      {
+        !isNew && (
+          <button class="admin-btn small danger" type="button" data-delete-post>
+            Delete
+          </button>
+        )
+      }
+      <button class="admin-btn primary" type="submit" data-save>
+        {isNew ? 'Save post' : 'Save changes'}
+      </button>
+    </div>
+
+    <div class="editor-grid">
+      <div class="editor-col">
+        <section class="admin-card editor-panel" aria-label="Post content">
+          <div class="field editor-title">
+            <label for="post-title">
+              Title
+              <span class="char-count" data-counter="title" data-max="140">0 / 140</span>
+            </label>
+            <input
+              id="post-title"
+              name="title"
+              type="text"
+              maxlength="140"
+              required
+              autocomplete="off"
+              placeholder="A title worth clicking"
+              value={post?.title ?? ''}
+              data-field="title"
+            />
+          </div>
+
+          <div class="field" style="margin-top: 14px;">
+            <label for="post-standfirst">
+              Standfirst
+              <span class="char-count" data-counter="standfirst" data-max="320">0 / 320</span>
+            </label>
+            <textarea
+              id="post-standfirst"
+              name="standfirst"
+              rows="3"
+              maxlength="320"
+              placeholder="One or two sentences that tell the reader exactly what this essay argues. Also used as the search description."
+              data-field="standfirst"
+            >{post?.standfirst ?? ''}</textarea>
+          </div>
+
+          <div class="editor-body-wrap">
+            <div class="md-head">
+              <div class="md-tabs" role="tablist" aria-label="Editor mode">
+                <button type="button" role="tab" id="tab-write" aria-selected="true" aria-controls="post-body" data-tab="write">
+                  Write
+                </button>
+                <button type="button" role="tab" id="tab-preview" aria-selected="false" aria-controls="post-preview" data-tab="preview">
+                  Preview
+                </button>
+              </div>
+              <div class="md-tools" role="toolbar" aria-label="Markdown formatting" data-md-tools>
+                <button type="button" data-md="bold" title="Bold (Ctrl+B)">Bold</button>
+                <button type="button" data-md="italic" title="Italic (Ctrl+I)">Italic</button>
+                <button type="button" data-md="h2" title="Heading 2">H2</button>
+                <button type="button" data-md="h3" title="Heading 3">H3</button>
+                <button type="button" data-md="link" title="Link">Link</button>
+                <button type="button" data-md="quote" title="Blockquote">Quote</button>
+                <button type="button" data-md="ul" title="Bulleted list">List</button>
+                <button type="button" data-md="ol" title="Numbered list">1–2–3</button>
+                <button type="button" data-md="code" title="Inline code">Code</button>
+                <button type="button" data-md="codeblock" title="Code block">Block</button>
+                <button type="button" data-md="hr" title="Divider">Rule</button>
+              </div>
+            </div>
+
+            <div class="md-editor">
+              <label class="sr-only" for="post-body">Essay body in Markdown</label>
+              <textarea
+                id="post-body"
+                name="body"
+                spellcheck="true"
+                placeholder="Write the essay in Markdown.&#10;&#10;Use ## for section headings, > for pull quotes, and [text](https://…) for links. Paste an image URL with ![alt](https://…)."
+                data-field="body"
+              >{post?.body ?? ''}</textarea>
+            </div>
+
+            <div class="md-preview" id="post-preview" role="tabpanel" aria-labelledby="tab-preview" hidden tabindex="0"></div>
+
+            <div class="md-meta">
+              <span data-word-count>0 words · 1 min read</span>
+              <span>Markdown · preview uses the same renderer as the public essay</span>
+            </div>
+          </div>
+        </section>
+
+        <details class="admin-card admin-details" open>
+          <summary>Search &amp; social preview</summary>
+          <div class="form-stack">
+            <div class="field">
+              <label for="post-seo-title">
+                SEO title <span class="opt">optional</span>
+                <span class="char-count" data-counter="seoTitle" data-max="70">0 / 70</span>
+              </label>
+              <input
+                id="post-seo-title"
+                name="seoTitle"
+                type="text"
+                maxlength="70"
+                autocomplete="off"
+                placeholder="Leave blank to use: “Post title — Uzoukwu Michael”"
+                value={post?.seoTitle ?? ''}
+                data-field="seoTitle"
+              />
+              <span class="hint">Shown in search results and browser tabs. Around 50–60 characters is the sweet spot.</span>
+            </div>
+            <div class="field">
+              <label for="post-seo-desc">
+                SEO description <span class="opt">optional</span>
+                <span class="char-count" data-counter="seoDescription" data-max="180">0 / 180</span>
+              </label>
+              <textarea
+                id="post-seo-desc"
+                name="seoDescription"
+                rows="2"
+                maxlength="180"
+                placeholder="Leave blank to use the standfirst."
+                data-field="seoDescription"
+              >{post?.seoDescription ?? ''}</textarea>
+              <span class="hint">Used for the meta description, social cards and the sitemap/RSS where relevant.</span>
+            </div>
+          </div>
+        </details>
+      </div>
+
+      <aside class="editor-col" aria-label="Post settings">
+        <section class="admin-card editor-panel" aria-labelledby="publish-heading">
+          <div class="admin-card-head">
+            <h2 id="publish-heading">Publish</h2>
+          </div>
+          <div class="form-stack">
+            <div class="field">
+              <label for="post-status">Visibility</label>
+              <select id="post-status" name="status" data-field="status">
+                <option value="draft" selected={!published}>Draft — private</option>
+                <option value="published" selected={published}>Published — live on the site</option>
+              </select>
+              <span class="hint">Publishing needs a standfirst (10+ characters) and a real body.</span>
+            </div>
+            <div class="field">
+              <label for="post-date">Publish date <span class="opt">optional</span></label>
+              <input id="post-date" name="publishedAt" type="date" value={dateValue} data-field="publishedAt" />
+              <span class="hint">Leave blank to date it the moment you publish.</span>
+            </div>
+            <label class="check">
+              <input type="checkbox" name="startHere" checked={post?.startHere ?? false} data-field="startHere" />
+              <span>
+                Feature as “Start here”
+                <small>Adds a flag on the essay and puts it in the Notebook’s intro list.</small>
+              </span>
+            </label>
+            <div class="field">
+              <label for="post-strip">Home strip line <span class="opt">optional</span></label>
+              <input
+                id="post-strip"
+                name="strip"
+                type="text"
+                maxlength="180"
+                placeholder="Defaults to the standfirst"
+                value={post?.strip ?? ''}
+                data-field="strip"
+              />
+              <span class="hint">When this is the latest essay, this short line follows its title in the strip at the top of the home page.</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="admin-card editor-panel" aria-labelledby="cover-heading">
+          <div class="admin-card-head">
+            <h2 id="cover-heading">Cover image</h2>
+            <span class="hint">Optional</span>
+          </div>
+          <div class="cover-box">
+            <div class="cover-thumb is-empty" data-cover-thumb>
+              {post?.coverUrl ? <img src={post.coverUrl} alt="" data-cover-img /> : 'No cover yet'}
+            </div>
+            <div class="cover-btns">
+              <input id="cover-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" hidden />
+              <button class="admin-btn small" type="button" data-cover-upload>Upload image</button>
+              <button class="admin-btn small ghost" type="button" data-cover-remove hidden={!post?.coverUrl}>Remove</button>
+            </div>
+            <div class="field">
+              <label for="post-cover-alt">Alt text</label>
+              <input
+                id="post-cover-alt"
+                name="coverAlt"
+                type="text"
+                maxlength="200"
+                placeholder="What is in the picture?"
+                value={post?.coverAlt ?? ''}
+                data-field="coverAlt"
+              />
+            </div>
+            <details class="admin-details">
+              <summary>Or paste an image URL</summary>
+              <div class="field">
+                <label for="post-cover-url">Cover URL</label>
+                <input
+                  id="post-cover-url"
+                  name="coverUrl"
+                  type="url"
+                  placeholder="/media/img_… or https://…"
+                  value={post?.coverUrl ?? ''}
+                  data-field="coverUrl"
+                />
+              </div>
+            </details>
+            <p class="field"><span class="hint">JPG, PNG, WebP, GIF or AVIF up to 15 MB. Uploads are converted to WebP and saved in the media library.</span></p>
+          </div>
+        </section>
+
+        <section class="admin-card editor-panel" aria-labelledby="details-heading">
+          <div class="admin-card-head">
+            <h2 id="details-heading">Details</h2>
+          </div>
+          <div class="form-stack">
+            <div class="field">
+              <label for="post-kicker">Kicker</label>
+              <input
+                id="post-kicker"
+                name="kicker"
+                type="text"
+                maxlength="80"
+                list="kicker-options"
+                autocomplete="off"
+                placeholder="GTM research · Field notes"
+                value={post?.kicker ?? ''}
+                data-field="kicker"
+              />
+              <datalist id="kicker-options">
+                <option value="GTM research · Field notes"></option>
+                <option value="Markets · Nexus Intelligence"></option>
+                <option value="Product · HotelPulse"></option>
+                <option value="AI · Kindling"></option>
+                <option value="Build log"></option>
+                <option value="Note"></option>
+              </datalist>
+              <span class="hint">Category · project. Defaults to “Note”.</span>
+            </div>
+            <div class="field">
+              <label for="post-slug">Slug</label>
+              <input
+                id="post-slug"
+                name="slug"
+                type="text"
+                maxlength="80"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="auto from title"
+                value={post?.slug ?? ''}
+                data-field="slug"
+              />
+              <span class="hint" data-slug-hint>/writing/{post?.slug ?? '…'}/</span>
+              <span class="hint">Changing this after publishing changes the essay’s URL. Leave blank on a new post to generate it from the title.</span>
+            </div>
+            <div class="field">
+              <label for="post-tags">Tags <span class="opt">comma separated, max 6</span></label>
+              <input
+                id="post-tags"
+                name="tags"
+                type="text"
+                autocomplete="off"
+                placeholder="GTM, AI, Nigeria"
+                value={tagsValue}
+                data-field="tags"
+              />
+            </div>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </form>
+</AdminLayout>
+
+<script>
+  import { api, confirmAction, flash, toast } from '../scripts/admin';
+
+  type SavedPost = {
+    id: number;
+    slug: string;
+    status: 'draft' | 'published';
+    publishedAt: string | null;
+    title: string;
+    standfirst: string;
+  };
+
+  const form = document.getElementById('postForm') as HTMLFormElement;
+  const postId = form.dataset.postId || '';
+  const isNew = !postId;
+
+  const titleInput = document.getElementById('post-title') as HTMLInputElement;
+  const standfirstInput = document.getElementById('post-standfirst') as HTMLTextAreaElement;
+  const bodyInput = document.getElementById('post-body') as HTMLTextAreaElement;
+  const previewEl = document.getElementById('post-preview') as HTMLElement;
+  const statusSelect = document.getElementById('post-status') as HTMLSelectElement;
+  const dateInput = document.getElementById('post-date') as HTMLInputElement;
+  const startHereInput = form.querySelector<HTMLInputElement>('[name="startHere"]')!;
+  const stripInput = document.getElementById('post-strip') as HTMLInputElement;
+  const coverUrlInput = document.getElementById('post-cover-url') as HTMLInputElement;
+  const coverAltInput = document.getElementById('post-cover-alt') as HTMLInputElement;
+  const coverFile = document.getElementById('cover-file') as HTMLInputElement;
+  const coverThumb = document.querySelector<HTMLElement>('[data-cover-thumb]')!;
+  const coverUploadBtn = document.querySelector<HTMLButtonElement>('[data-cover-upload]')!;
+  const coverRemoveBtn = document.querySelector<HTMLButtonElement>('[data-cover-remove]')!;
+  const kickerInput = document.getElementById('post-kicker') as HTMLInputElement;
+  const slugInput = document.getElementById('post-slug') as HTMLInputElement;
+  const slugHint = document.querySelector<HTMLElement>('[data-slug-hint]')!;
+  const tagsInput = document.getElementById('post-tags') as HTMLInputElement;
+  const seoTitleInput = document.getElementById('post-seo-title') as HTMLInputElement;
+  const seoDescInput = document.getElementById('post-seo-desc') as HTMLTextAreaElement;
+  const stateEl = document.querySelector<HTMLElement>('[data-editor-state]')!;
+  const statusBadge = document.querySelector<HTMLElement>('[data-status-badge]')!;
+  const viewLink = document.querySelector<HTMLAnchorElement>('[data-view-link]');
+  const saveBtn = document.querySelector<HTMLButtonElement>('[data-save]')!;
+  const wordCountEl = document.querySelector<HTMLElement>('[data-word-count]')!;
+  const deleteBtn = document.querySelector<HTMLButtonElement>('[data-delete-post]');
+  const tabWrite = document.querySelector<HTMLButtonElement>('[data-tab="write"]')!;
+  const tabPreview = document.querySelector<HTMLButtonElement>('[data-tab="preview"]')!;
+  const mdTools = document.querySelector<HTMLElement>('[data-md-tools]')!;
+
+  let dirty = false;
+  let saving = false;
+  let activeTab: 'write' | 'preview' = 'write';
+  let previewToken = 0;
+  let savedStatus: 'draft' | 'published' = statusSelect.value === 'published' ? 'published' : 'draft';
+
+  // ---- Payload ---------------------------------------------------------------
+  function serialize() {
+    return {
+      title: titleInput.value.trim(),
+      standfirst: standfirstInput.value.trim(),
+      kicker: kickerInput.value.trim(),
+      body: bodyInput.value.replace(/\r\n/g, '\n'),
+      status: statusSelect.value === 'published' ? 'published' : 'draft',
+      startHere: startHereInput.checked,
+      strip: stripInput.value.trim(),
+      slug: slugInput.value.trim(),
+      coverUrl: coverUrlInput.value.trim(),
+      coverAlt: coverAltInput.value.trim(),
+      tags: tagsInput.value,
+      seoTitle: seoTitleInput.value.trim(),
+      seoDescription: seoDescInput.value.trim(),
+      publishedAt: dateInput.value,
+    };
+  }
+
+  let baseline = JSON.stringify(serialize());
+
+  function refreshDirty() {
+    dirty = JSON.stringify(serialize()) !== baseline;
+    if (dirty) {
+      stateEl.textContent = 'Unsaved changes';
+    } else if (isNew) {
+      stateEl.textContent = 'Not saved yet';
+    } else {
+      stateEl.textContent = savedStatus === 'published' ? 'Published · saved' : 'Draft · saved';
+    }
+  }
+
+  // ---- Counters & word count -------------------------------------------------
+  function plainText(md: string): string {
+    return md
+      .replace(/```[\s\S]*?```/g, ' ')
+      .replace(/`[^`]*`/g, ' ')
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+      .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+      .replace(/^\s{0,3}#{1,6}\s+/gm, '')
+      .replace(/^\s{0,3}>\s?/gm, '')
+      .replace(/^\s*[-*+]\s+/gm, '')
+      .replace(/^\s*\d+\.\s+/gm, '')
+      .replace(/[*_~]/g, '')
+      .replace(/^\s*([-*_]\s*){3,}$/gm, ' ')
+      .replace(/<[^>]+>/g, ' ')
+      .trim();
+  }
+
+  function updateWordCount() {
+    const plain = plainText(bodyInput.value);
+    const words = plain ? plain.split(/\s+/).filter(Boolean).length : 0;
+    const minutes = Math.max(1, Math.round(words / 220));
+    wordCountEl.textContent = `${words} ${words === 1 ? 'word' : 'words'} · ${minutes} min read`;
+  }
+
+  function updateCounters() {
+    document.querySelectorAll<HTMLElement>('[data-counter]').forEach((el) => {
+      const name = el.dataset.counter!;
+      const max = Number(el.dataset.max || 0);
+      const field = form.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[data-field="${name}"]`);
+      if (!field) return;
+      const len = field.value.length;
+      el.textContent = `${len} / ${max}`;
+      el.classList.toggle('is-over', len > max);
+    });
+  }
+
+  function slugify(value: string): string {
+    return value
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/['’]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 80)
+      .replace(/-+$/g, '');
+  }
+
+  function updateSlugHint() {
+    if (isNew) {
+      const auto = slugify(titleInput.value) || 'auto-from-title';
+      slugInput.placeholder = auto;
+      const typed = slugInput.value.trim();
+      slugHint.textContent = `/writing/${typed ? slugify(typed) || '…' : auto}/`;
+    } else {
+      slugHint.textContent = `/writing/${slugify(slugInput.value) || '…'}/`;
+    }
+  }
+
+  // ---- Cover thumbnail -------------------------------------------------------
+  function updateCoverThumb() {
+    const url = coverUrlInput.value.trim();
+    coverThumb.textContent = '';
+    if (url && !/^\s*javascript:/i.test(url)) {
+      coverThumb.classList.remove('is-empty');
+      const img = document.createElement('img');
+      img.src = url;
+      img.alt = '';
+      img.addEventListener('error', () => {
+        coverThumb.classList.add('is-empty');
+        coverThumb.textContent = 'Image could not be loaded — check the URL';
+      });
+      coverThumb.appendChild(img);
+    } else {
+      coverThumb.classList.add('is-empty');
+      coverThumb.textContent = 'No cover yet';
+    }
+    coverRemoveBtn.hidden = !url;
+  }
+
+  function onFieldChanged() {
+    updateWordCount();
+    updateCounters();
+    updateSlugHint();
+    refreshDirty();
+  }
+
+  form.addEventListener('input', (event) => {
+    const target = event.target as HTMLElement;
+    if (target === coverUrlInput) updateCoverThumb();
+    onFieldChanged();
+  });
+  form.addEventListener('change', onFieldChanged);
+
+  // ---- Markdown toolbar ------------------------------------------------------
+  function replaceSelection(next: string, selectStart?: number, selectEnd?: number) {
+    const start = bodyInput.selectionStart ?? 0;
+    const end = bodyInput.selectionEnd ?? 0;
+    bodyInput.focus();
+    bodyInput.setRangeText(next, start, end, 'end');
+    if (selectStart !== undefined && selectEnd !== undefined) {
+      bodyInput.setSelectionRange(start + selectStart, start + selectEnd);
+    }
+    bodyInput.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  function wrapSelection(before: string, after: string, placeholder: string) {
+    const start = bodyInput.selectionStart ?? 0;
+    const end = bodyInput.selectionEnd ?? 0;
+    const selected = bodyInput.value.slice(start, end) || placeholder;
+    const inserted = `${before}${selected}${after}`;
+    bodyInput.setRangeText(inserted, start, end, 'end');
+    bodyInput.focus();
+    if (start === end) {
+      bodyInput.setSelectionRange(start + before.length, start + before.length + selected.length);
+    }
+    bodyInput.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  function prefixLines(prefix: string | ((index: number) => string)) {
+    const value = bodyInput.value;
+    const start = bodyInput.selectionStart ?? 0;
+    const end = bodyInput.selectionEnd ?? 0;
+    const lineStart = value.lastIndexOf('\n', start - 1) + 1;
+    let lineEnd = value.indexOf('\n', end);
+    if (lineEnd === -1) lineEnd = value.length;
+    const block = value.slice(lineStart, lineEnd);
+    const lines = block.split('\n');
+    const changed = lines.map((line, i) => `${typeof prefix === 'function' ? prefix(i) : prefix}${line}`).join('\n');
+    bodyInput.focus();
+    // Collapse the caret after the inserted prefix so typing continues on the line
+    // instead of replacing what was just added.
+    bodyInput.setRangeText(changed, lineStart, lineEnd, 'end');
+    bodyInput.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  mdTools.addEventListener('click', (event) => {
+    const btn = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-md]');
+    if (!btn) return;
+    if (activeTab !== 'write') setTab('write');
+    switch (btn.dataset.md) {
+      case 'bold':
+        wrapSelection('**', '**', 'bold text');
+        break;
+      case 'italic':
+        wrapSelection('*', '*', 'italic text');
+        break;
+      case 'code':
+        wrapSelection('`', '`', 'code');
+        break;
+      case 'link': {
+        const start = bodyInput.selectionStart ?? 0;
+        const end = bodyInput.selectionEnd ?? 0;
+        const selected = bodyInput.value.slice(start, end) || 'link text';
+        const inserted = `[${selected}](https://)`;
+        bodyInput.setRangeText(inserted, start, end, 'end');
+        bodyInput.focus();
+        const urlStart = start + selected.length + 3;
+        bodyInput.setSelectionRange(urlStart, urlStart + 8);
+        bodyInput.dispatchEvent(new Event('input', { bubbles: true }));
+        break;
+      }
+      case 'h2':
+        prefixLines('## ');
+        break;
+      case 'h3':
+        prefixLines('### ');
+        break;
+      case 'quote':
+        prefixLines('> ');
+        break;
+      case 'ul':
+        prefixLines('- ');
+        break;
+      case 'ol':
+        prefixLines((i) => `${i + 1}. `);
+        break;
+      case 'codeblock':
+        wrapSelection('\n```\n', '\n```\n', 'code');
+        break;
+      case 'hr':
+        replaceSelection(`${bodyInput.value && !bodyInput.value.endsWith('\n') ? '\n' : ''}\n---\n\n`);
+        break;
+    }
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (activeTab !== 'write' || document.activeElement !== bodyInput) return;
+    const mod = event.ctrlKey || event.metaKey;
+
+    // Enter while the caret sits just before a closing wrapper (e.g. after using
+    // Bold/Italic/Code): finish the wrapped span on this line and move the caret
+    // to a fresh line instead of pushing the closing markers onto the next one.
+    if (event.key === 'Enter' && !mod && !event.shiftKey && !event.altKey) {
+      const value = bodyInput.value;
+      const start = bodyInput.selectionStart ?? 0;
+      const end = bodyInput.selectionEnd ?? 0;
+      if (start === end) {
+        const lineEnd = value.indexOf('\n', start);
+        const rest = value.slice(start, lineEnd === -1 ? value.length : lineEnd);
+        const match = rest.match(/^(\*{1,3}|_{1,3}|`{1,3}|~{2})$/);
+        if (match) {
+          const marker = match[1]!;
+          const lineStart = value.lastIndexOf('\n', start - 1) + 1;
+          const before = value.slice(lineStart, start);
+          if (before.startsWith(marker) && before.length > marker.length * 2) {
+            event.preventDefault();
+            bodyInput.setRangeText(`${marker}\n`, start, start + marker.length, 'end');
+            bodyInput.dispatchEvent(new Event('input', { bubbles: true }));
+          }
+        }
+      }
+      return;
+    }
+
+    if (!mod) return;
+    const key = event.key.toLowerCase();
+    if (key === 'b') {
+      event.preventDefault();
+      wrapSelection('**', '**', 'bold text');
+    } else if (key === 'i') {
+      event.preventDefault();
+      wrapSelection('*', '*', 'italic text');
+    }
+  });
+
+  // ---- Write / Preview tabs --------------------------------------------------
+  async function renderPreview() {
+    const token = ++previewToken;
+    const result = await api<{ html: string }>('/api/admin/preview', { json: { body: bodyInput.value } });
+    if (token !== previewToken) return;
+    previewEl.innerHTML = result.html || '<p>Nothing to preview yet.</p>';
+  }
+
+  function setTab(tab: 'write' | 'preview') {
+    activeTab = tab;
+    const preview = tab === 'preview';
+    tabWrite.setAttribute('aria-selected', String(!preview));
+    tabPreview.setAttribute('aria-selected', String(preview));
+    bodyInput.parentElement!.hidden = preview;
+    mdTools.hidden = preview;
+    previewEl.hidden = !preview;
+    if (preview) {
+      previewEl.innerHTML = '<p>Rendering…</p>';
+      renderPreview().catch((error) => {
+        previewEl.innerHTML = '';
+        const p = document.createElement('p');
+        p.textContent = error instanceof Error ? error.message : 'Could not render the preview.';
+        previewEl.appendChild(p);
+      });
+    } else {
+      bodyInput.focus();
+    }
+  }
+
+  tabWrite.addEventListener('click', () => setTab('write'));
+  tabPreview.addEventListener('click', () => setTab('preview'));
+
+  // ---- Cover upload ----------------------------------------------------------
+  coverUploadBtn.addEventListener('click', () => coverFile.click());
+
+  coverRemoveBtn.addEventListener('click', () => {
+    coverUrlInput.value = '';
+    updateCoverThumb();
+    refreshDirty();
+  });
+
+  coverFile.addEventListener('change', async () => {
+    const file = coverFile.files?.[0];
+    coverFile.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      toast('A cover has to be an image file (JPG, PNG, WebP, GIF or AVIF).', 'error');
+      return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      toast('That image is over 15 MB. Resize it and try again.', 'error');
+      return;
+    }
+    const data = new FormData();
+    data.append('file', file);
+    coverUploadBtn.disabled = true;
+    coverUploadBtn.textContent = 'Uploading…';
+    try {
+      const result = await api<{ media: { url: string; width: number | null; height: number | null } }>(
+        '/api/admin/upload',
+        { method: 'POST', body: data },
+      );
+      coverUrlInput.value = result.media.url;
+      updateCoverThumb();
+      refreshDirty();
+      toast('Cover uploaded. Save the post to keep it.', 'ok');
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'Could not upload that image.', 'error');
+    } finally {
+      coverUploadBtn.disabled = false;
+      coverUploadBtn.textContent = 'Upload image';
+    }
+  });
+
+  // ---- Save ------------------------------------------------------------------
+  function setStatusUi(status: 'draft' | 'published') {
+    statusBadge.textContent = status === 'published' ? 'Live' : 'Draft';
+    statusBadge.classList.toggle('published', status === 'published');
+    statusBadge.classList.toggle('draft', status !== 'published');
+    if (viewLink) {
+      viewLink.hidden = status !== 'published';
+      if (status === 'published') viewLink.href = `/writing/${slugInput.value.trim()}/`;
+    }
+  }
+
+  async function save() {
+    if (saving) return;
+    const payload = serialize();
+
+    if (payload.title.length < 2) {
+      toast('Give the post a title first (at least 2 characters).', 'error');
+      titleInput.focus();
+      return;
+    }
+    if (payload.status === 'published') {
+      if (payload.standfirst.length < 10) {
+        toast('Add a standfirst of at least 10 characters before publishing.', 'error');
+        standfirstInput.focus();
+        return;
+      }
+      if (payload.body.trim().length < 100) {
+        toast('Write at least a few paragraphs (100+ characters) before publishing.', 'error');
+        if (activeTab !== 'write') setTab('write');
+        bodyInput.focus();
+        return;
+      }
+    }
+
+    saving = true;
+    saveBtn.disabled = true;
+    const label = saveBtn.textContent;
+    saveBtn.textContent = payload.status === 'published' ? 'Publishing…' : 'Saving…';
+    try {
+      const result = isNew
+        ? await api<{ post: SavedPost }>('/api/admin/posts', { json: payload })
+        : await api<{ post: SavedPost }>(`/api/admin/posts/${postId}`, { method: 'PUT', json: payload });
+
+      if (isNew) {
+        // The post exists now, so the editor should not warn about leaving.
+        dirty = false;
+        flash(result.post.status === 'published' ? 'Post published — it is live on the site.' : 'Draft saved.', 'ok');
+        location.href = `/admin/posts/${result.post.id}`;
+        return;
+      }
+
+      const saved = result.post;
+      slugInput.value = saved.slug;
+      dateInput.value = saved.publishedAt ? saved.publishedAt.slice(0, 10) : '';
+      savedStatus = saved.status;
+      baseline = JSON.stringify(serialize());
+      updateSlugHint();
+      refreshDirty();
+      setStatusUi(saved.status);
+      if (viewLink) viewLink.href = `/writing/${saved.slug}/`;
+      if (activeTab === 'preview') renderPreview().catch(() => undefined);
+      toast(saved.status === 'published' ? 'Saved. The essay is live.' : 'Draft saved.', 'ok');
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'Could not save the post.', 'error');
+    } finally {
+      saving = false;
+      saveBtn.disabled = false;
+      saveBtn.textContent = label;
+    }
+  }
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    save();
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+      event.preventDefault();
+      save();
+    }
+  });
+
+  window.addEventListener('beforeunload', (event) => {
+    if (!dirty) return;
+    event.preventDefault();
+  });
+
+  // ---- Delete ----------------------------------------------------------------
+  deleteBtn?.addEventListener('click', async () => {
+    const title = titleInput.value.trim() || 'this post';
+    if (!confirmAction(`Delete “${title}”? This cannot be undone.`)) return;
+    deleteBtn.disabled = true;
+    deleteBtn.textContent = 'Deleting…';
+    try {
+      await api(`/api/admin/posts/${postId}`, { method: 'DELETE' });
+      dirty = false;
+      flash(`Deleted “${title}”.`, 'ok');
+      location.href = '/admin/posts';
+    } catch (error) {
+      deleteBtn.disabled = false;
+      deleteBtn.textContent = 'Delete';
+      toast(error instanceof Error ? error.message : 'Could not delete that post.', 'error');
+    }
+  });
+
+  // ---- Init ------------------------------------------------------------------
+  updateWordCount();
+  updateCounters();
+  updateSlugHint();
+  updateCoverThumb();
+  refreshDirty();
+</script>

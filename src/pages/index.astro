@@ -1,29 +1,67 @@
 ---
-import { getCollection } from 'astro:content';
 import SiteLayout from '../layouts/SiteLayout.astro';
 import WorkCard from '../components/WorkCard.astro';
 import AskWork from '../components/AskWork.astro';
-import { projects, stats, statsFootnote, shelf, nowFacts, site } from '../data/site';
-import { formatMonthYear, readingTime, sortByDateDesc } from '../lib/format';
+import SignalCard from '../components/SignalCard.astro';
+import {
+  faq,
+  gtmNotes,
+  projects,
+  shelf,
+  site,
+  stats,
+  statsFootnote,
+} from '../data/site';
+import { formatMonthYear, readingTime } from '../lib/format';
+import { listPublishedPosts } from '../lib/server/posts';
+import { listFeed } from '../lib/server/feed';
+import { getNow } from '../lib/server/settings';
+import { stripMarkdown } from '../lib/server/markdown';
+import { escapeHtml } from '../lib/server/http';
+import { homeGraph } from '../lib/schema';
 import '../styles/home.css';
+import '../styles/sections.css';
 
-const essays = sortByDateDesc(await getCollection('essays'));
+const origin = Astro.locals.origin;
+const essays = listPublishedPosts();
 const latest = essays[0];
-const essayCards = essays.map((entry) => ({
-  id: entry.id,
-  title: entry.data.title,
-  standfirst: entry.data.standfirst,
-  kicker: entry.data.kicker,
-  startHere: entry.data.startHere,
-  monthYear: formatMonthYear(entry.data.date),
-  minutes: readingTime(entry.body),
+const essayCards = essays.map((post) => ({
+  slug: post.slug,
+  title: post.title,
+  standfirst: post.standfirst,
+  kicker: post.kicker,
+  startHere: post.startHere,
+  monthYear: formatMonthYear(post.publishedAt ?? post.createdAt),
+  minutes: readingTime(stripMarkdown(post.body)),
 }));
+
+const signalItems = listFeed({ limit: 3 });
+const now = getNow();
+const openersHtml = escapeHtml(now.openers).replace(/\[CHECK:\]/g, '<code>[CHECK:]</code>');
 
 const heroFacts = [
   { label: 'Currently', value: 'Founder & CEO, Nexus Intelligence' },
   { label: 'Focus', value: 'AI products for overlooked markets' },
+  { label: 'Researching', value: 'Go-to-market for overlooked markets' },
   { label: 'Also building', value: 'HotelPulse, Kindling, Trudom' },
-  { label: 'Open to', value: 'Partnerships, investors, good arguments' },
+  { label: 'Open to', value: 'Pilots, partnerships, investors, good arguments' },
+];
+
+const gtmEssay = '/writing/what-i-mean-when-i-say-gtm-research/';
+
+const method = [
+  {
+    title: 'Ship the smallest complete thing.',
+    body: 'Kindling, HotelPulse and Nexus are the instruments. Real people touching a real workflow surface what a survey hides.',
+  },
+  {
+    title: 'Ask about the last time.',
+    body: '“Would you use this?” is a polite lie. “Walk me through what you did last week” gives you something you can build on.',
+  },
+  {
+    title: 'Watch the workaround.',
+    body: 'The paper register, the 9pm WhatsApp thread, the spreadsheet with three versions. That is the real competitor.',
+  },
 ];
 ---
 
@@ -32,59 +70,68 @@ const heroFacts = [
   description={site.description}
   path="/"
   onHome={true}
+  jsonLd={homeGraph(origin)}
 >
   <section class="hero" aria-labelledby="hero-title">
     <div class="hero-copy">
-      <p class="eyebrow">Founder · Programmer · Writer</p>
+      <p class="eyebrow">Founder · Programmer · GTM researcher</p>
       <h1 id="hero-title">
         <span class="line">I build <em>clarity</em></span>
         <span class="line">into noisy</span>
         <span class="line">markets.</span>
       </h1>
       <p class="lede">
-        I’m Uzoukwu Michael, founder and CEO of <b>Nexus Intelligence</b>. I build AI products for
-        markets that are usually served last — and write about what I learn along the way.
+        I’m Uzoukwu Michael, founder and CEO of <b>Nexus Intelligence</b>. I build AI products and
+        research go-to-market for markets that are usually served last — and write about what I
+        learn along the way.
       </p>
       <div class="hero-actions">
-        <a class="btn btn-solid" href={latest ? `/writing/${latest.id}/` : '#dispatches'}>
+        <a class="btn btn-solid" href={latest ? `/writing/${latest.slug}/` : '#dispatches'}>
           Read the latest <span class="arr" aria-hidden="true">→</span>
         </a>
         <a class="btn btn-ghost" href="#work">See the work <span class="arr" aria-hidden="true">↓</span></a>
+        <a class="btn btn-ghost" href="#ask">Ask my work <span class="arr" aria-hidden="true">↓</span></a>
       </div>
     </div>
 
     <aside class="glance" aria-label="At a glance">
       <div class="glance-head"><span>At a glance</span><span>Dec 2026</span></div>
       <dl>
-        {heroFacts.map((fact) => (
-          <div class="row">
-            <dt>{fact.label}</dt>
-            <dd>{fact.value}</dd>
-          </div>
-        ))}
+        {
+          heroFacts.map((fact) => (
+            <div class="row">
+              <dt>{fact.label}</dt>
+              <dd>{fact.value}</dd>
+            </div>
+          ))
+        }
       </dl>
     </aside>
   </section>
 
   <div class="stats" aria-label="Proof in numbers">
-    {stats.map((stat) => (
-      <div class:list={['stat', stat.accent && 'accent']}>
-        <span class="num">{stat.num}</span>
-        <span class="lbl">{stat.label}</span>
-      </div>
-    ))}
+    {
+      stats.map((stat) => (
+        <div class:list={['stat', stat.accent && 'accent']}>
+          <span class="num">{stat.num}</span>
+          <span class="lbl">{stat.label}</span>
+        </div>
+      ))
+    }
   </div>
   <p class="stats-foot">{statsFootnote}</p>
 
-  {latest && (
-    <a class="new-strip" href={`/writing/${latest.id}/`}>
-      <span class="tag">New briefing</span>
-      <span class="title">
-        <em>{latest.data.title}</em> {latest.data.strip ?? latest.data.standfirst}
-      </span>
-      <span class="go">Read it →</span>
-    </a>
-  )}
+  {
+    latest && (
+      <a class="new-strip" href={`/writing/${latest.slug}/`}>
+        <span class="tag">Latest essay</span>
+        <span class="title">
+          <em>{latest.title}</em> {latest.strip ?? latest.standfirst}
+        </span>
+        <span class="go">Read it →</span>
+      </a>
+    )
+  }
 
   <section class="work" id="work" aria-labelledby="work-title">
     <div class="sec-top">
@@ -110,50 +157,142 @@ const heroFacts = [
         <a class="shelf-more" href={site.github} target="_blank" rel="noopener">More on GitHub ↗</a>
       </div>
       <ul class="shelf-list">
-        {shelf.map((item) => (
-          <li>
-            {'href' in item && item.href ? (
-              <a href={item.href} target="_blank" rel="noopener">{item.name} ↗</a>
-            ) : (
-              <b>{item.name}</b>
-            )}
-            <span>{item.note}</span>
-          </li>
-        ))}
+        {
+          shelf.map((item) => (
+            <li>
+              {'href' in item && item.href ? (
+                <a href={item.href} target="_blank" rel="noopener">
+                  {item.name} ↗
+                </a>
+              ) : (
+                <b>{item.name}</b>
+              )}
+              <span>{item.note}</span>
+            </li>
+          ))
+        }
       </ul>
+    </div>
+  </section>
+
+  <section class="gtm" id="gtm" aria-labelledby="gtm-title">
+    <div class="sec-top">
+      <div>
+        <div class="kicker">02 — GTM research</div>
+        <h2 id="gtm-title">Distribution is a research problem. <em>I write it down.</em></h2>
+      </div>
+      <div class="work-side">
+        <p>
+          Go-to-market research is the study of how a product actually reaches a paying customer: who
+          buys, why they trust it, which channel finds them and what makes them come back. Most
+          playbooks were written somewhere else. I work on the markets they skip.
+        </p>
+        <a class="text-link gtm-link" href={gtmEssay}>Read the GTM field notes</a>
+      </div>
+    </div>
+
+    <div class="gtm-grid">
+      <ol class="gtm-notes">
+        {
+          gtmNotes.map((note) => (
+            <li class="gtm-note">
+              <div class="gtm-note-top">
+                <span class="gtm-num">{note.number}</span>
+                <span class="gtm-tag">{note.tag}</span>
+              </div>
+              <h3>{note.title}</h3>
+              <p>{note.body}</p>
+            </li>
+          ))
+        }
+      </ol>
+
+      <aside class="gtm-aside" aria-label="How I do GTM research">
+        <div class="gtm-aside-head">
+          <span>Method</span>
+          <span>Working notes</span>
+        </div>
+        <ol class="gtm-method">
+          {
+            method.map((step, index) => (
+              <li>
+                <b>
+                  <span class="gtm-step">0{index + 1}</span>
+                  {step.title}
+                </b>
+                <span>{step.body}</span>
+              </li>
+            ))
+          }
+        </ol>
+        <p class="gtm-aside-foot">
+          Hypotheses from building, not survey data. I would rather be argued out of them now than
+          after spending a year building on top of them.
+        </p>
+      </aside>
     </div>
   </section>
 
   <section class="dark-band" id="now" aria-labelledby="now-title">
     <div class="dark-grid">
       <div class="now-col">
-        <div class="kicker light">02 — Now · December 2026</div>
-        <h2 id="now-title">Currently building <em>Nexus Intelligence.</em></h2>
-        <p>
-          I’m relaunching Nexus Intelligence with a sharper edge, looking for the first hotel pilots
-          for HotelPulse and design partners for Trudom. The best way to start a conversation is to{' '}
-          <b>reply to something you disagree with.</b>
-        </p>
+        <div class="kicker light">{now.kicker}</div>
+        <h2 id="now-title" set:html={now.heading} />
+        <p>{now.paragraph}</p>
         <div class="now-facts">
-          {nowFacts.map((fact) => (
-            <div class="now-fact">
-              <span>{fact.label}</span>
-              <p>{fact.value}</p>
-            </div>
-          ))}
-          <div class="now-fact">
-            <span>Good openers</span>
-            <p>Offline-first sync, <code>[CHECK:]</code> guardrails, maker-checker money logic</p>
-          </div>
+          {
+            now.facts.map((fact) => (
+              <div class="now-fact">
+                <span>{fact.label}</span>
+                <p>{fact.value}</p>
+              </div>
+            ))
+          }
+          {
+            now.openers && (
+              <div class="now-fact">
+                <span>Good openers</span>
+                <p set:html={openersHtml} />
+              </div>
+            )
+          }
         </div>
       </div>
       <AskWork />
     </div>
   </section>
 
+  <section class="signal-home" id="signal" aria-labelledby="signal-title">
+    <div class="sec-top">
+      <div>
+        <div class="kicker">04 — Signal</div>
+        <h2 id="signal-title">Notes, pictures <em>and clips.</em></h2>
+      </div>
+      <div class="work-side">
+        <p>
+          Short updates from the desk and the build, between proper essays. Photos and video land
+          here first.
+        </p>
+        <a class="text-link" href="/signal/">Open the Signal archive</a>
+      </div>
+    </div>
+
+    {
+      signalItems.length ? (
+        <div class="signal-grid signal-grid-home">
+          {signalItems.map((item) => (
+            <SignalCard item={item} />
+          ))}
+        </div>
+      ) : (
+        <p class="signal-empty">Nothing on Signal yet. Check back soon.</p>
+      )
+    }
+  </section>
+
   <section class="dispatches" id="dispatches" aria-labelledby="dispatches-title">
     <div class="dispatch-intro">
-      <div class="kicker">03 — Dispatches</div>
+      <div class="kicker">05 — Writing</div>
       <h2 id="dispatches-title">Dispatches</h2>
       <p>
         Notes on building products for markets that are usually served last. Start with whichever
@@ -162,18 +301,51 @@ const heroFacts = [
       <a class="text-link" href="/writing/">All writing</a>
     </div>
     <div class="dispatch-list">
-      {essayCards.map((essay) => (
-        <a class="dispatch" href={`/writing/${essay.id}/`}>
-          <div class="d-meta">
-            {essay.startHere && <span class="start">Start here</span>}
-            <span>{essay.monthYear}</span>
-            <span>· {essay.minutes}</span>
-          </div>
-          <h3>{essay.title}</h3>
-          <p>{essay.standfirst}</p>
-          <span class="d-more">Read the dispatch</span>
-        </a>
-      ))}
+      {
+        essayCards.length ? (
+          essayCards.map((essay) => (
+            <a class="dispatch" href={`/writing/${essay.slug}/`}>
+              <div class="d-meta">
+                {essay.startHere && <span class="start">Start here</span>}
+                <span>{essay.monthYear}</span>
+                <span>· {essay.minutes}</span>
+              </div>
+              <h3>{essay.title}</h3>
+              <p>{essay.standfirst}</p>
+              <span class="d-more">Read the dispatch</span>
+            </a>
+          ))
+        ) : (
+          <p class="dispatch-empty">The first essay is on its way.</p>
+        )
+      }
     </div>
+  </section>
+
+  <section class="faq" id="faq" aria-labelledby="faq-title">
+    <div class="sec-top">
+      <div>
+        <div class="kicker">06 — Straight answers</div>
+        <h2 id="faq-title">The questions people <em>actually ask.</em></h2>
+      </div>
+      <div class="work-side">
+        <p>
+          Short, plain answers to who I am, what I build and what GTM research means around here.
+          For the longer version, read the writing or ask the assistant.
+        </p>
+      </div>
+    </div>
+    <dl class="faq-list">
+      {
+        faq.map((item) => (
+          <div class="faq-item">
+            <dt>
+              <h3>{item.question}</h3>
+            </dt>
+            <dd>{item.answer}</dd>
+          </div>
+        ))
+      }
+    </dl>
   </section>
 </SiteLayout>

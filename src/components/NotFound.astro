@@ -1,0 +1,59 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { listPublishedPosts } from '../lib/server/posts';
+import '../styles/writing.css';
+
+interface Props {
+  path?: string;
+}
+
+const { path = '/404/' } = Astro.props;
+const recent = listPublishedPosts().slice(0, 3);
+---
+
+<BaseLayout
+  title="Page not found — Uzoukwu Michael"
+  description="That page isn’t here. Head back to the home page, the writing archive or Signal."
+  path={path}
+  noindex={true}
+  bodyClass="essay-body"
+>
+  <div class="essay-sheet">
+    <header class="essay-bar">
+      <a class="brand" href="/" aria-label="Uzoukwu Michael — home">UM<span>.</span></a>
+      <nav class="essay-nav" aria-label="Page links">
+        <a href="/">Home</a>
+        <a href="/writing/">Writing</a>
+        <a href="/signal/">Signal</a>
+      </nav>
+    </header>
+    <main id="main">
+      <div class="not-found">
+        <p class="code">404 — Off the map</p>
+        <h1>This page isn’t in <em>the briefing.</em></h1>
+        <p>
+          Either it moved, or it was never published. The work, the writing and Signal are still
+          where you left them.
+        </p>
+        <div class="actions">
+          <a class="btn btn-solid" href="/">Back to the home page <span class="arr" aria-hidden="true">→</span></a>
+          <a class="btn btn-ghost" href="/writing/">Read the writing <span class="arr" aria-hidden="true">→</span></a>
+        </div>
+        {
+          recent.length > 0 && (
+            <div class="nf-recent">
+              <div class="kicker">Latest essays</div>
+              <ul>
+                {recent.map((post) => (
+                  <li>
+                    <a href={`/writing/${post.slug}/`}>{post.title}</a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )
+        }
+      </div>
+    </main>
+  </div>
+</BaseLayout>

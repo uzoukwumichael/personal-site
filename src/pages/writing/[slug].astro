@@ -1,152 +1,235 @@
 ---
-import { getCollection, render, type CollectionEntry } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import NotFound from '../../components/NotFound.astro';
 import { site } from '../../data/site';
-import { formatFullDate, readingTime, sortByDateDesc } from '../../lib/format';
+import { formatFullDate, readingTime } from '../../lib/format';
+import { getPublishedPostBySlug, listPublishedPosts } from '../../lib/server/posts';
+import { renderMarkdown, stripMarkdown } from '../../lib/server/markdown';
+import { articleGraph } from '../../lib/schema';
 import '../../styles/writing.css';
 
-export async function getStaticPaths() {
-  const essays = await getCollection('essays');
-  return essays.map((entry) => ({
-    params: { slug: entry.id },
-    props: { entry },
-  }));
+const slug = Astro.params.slug ?? '';
+const post = slug ? getPublishedPostBySlug(slug) : null;
+
+if (!post) {
+  Astro.response.status = 404;
+  Astro.response.statusText = 'Not Found';
 }
 
-interface Props {
-  entry: CollectionEntry<'essays'>;
-}
+const origin = Astro.locals.origin;
+const published = post ? post.publishedAt ?? post.createdAt : '';
+const modified = post ? post.updatedAt || published : '';
+const path = post ? `/writing/${post.slug}/` : '/404/';
+const canonical = new URL(path, origin.endsWith('/') ? origin : `${origin}/`).href;
+const plain = post ? stripMarkdown(post.body) : '';
+const wordCount = plain ? plain.split(/\s+/).filter(Boolean).length : 0;
+const minutes = readingTime(plain);
+const bodyHtml = post ? renderMarkdown(post.body) : '';
 
-const { entry } = Astro.props;
-const { Content } = await render(entry);
-const data = entry.data;
+const all = post ? listPublishedPosts() : [];
+const currentIndex = post ? all.findIndex((item) => item.id === post.id) : -1;
+const nextPost = all.length > 1 && currentIndex !== -1 ? all[(currentIndex + 1) % all.length] : undefined;
 
-const essays = sortByDateDesc(await getCollection('essays'));
-const currentIndex = essays.findIndex((essay) => essay.id === entry.id);
-const nextEntry =
-  essays.length > 1 && currentIndex !== -1
-    ? essays[(currentIndex + 1) % essays.length]
-    : undefined;
-
-const minutes = readingTime(entry.body);
-const dateLabel = formatFullDate(data.date);
-const dateISO = data.date.toISOString();
-const path = `/writing/${entry.id}/`;
-const siteOrigin = Astro.site ?? new URL('https://uzoukwumichael.github.io');
-const canonical = new URL(path, siteOrigin).href;
-const pageTitle = `${data.title} — Uzoukwu Michael`;
-
-const jsonLd = JSON.stringify({
-  '@context': 'https://schema.org',
-  '@type': 'BlogPosting',
-  headline: data.title,
-  description: data.standfirst,
-  datePublished: dateISO,
-  dateModified: dateISO,
-  inLanguage: 'en',
-  articleSection: data.kicker,
-  author: {
-    '@type': 'Person',
-    name: 'Uzoukwu Michael',
-    url: new URL('/', siteOrigin).href,
-  },
-  publisher: {
-    '@type': 'Person',
-    name: 'Uzoukwu Michael',
-  },
-  mainEntityOfPage: {
-    '@type': 'WebPage',
-    '@id': canonical,
-  },
-  image: new URL('/og.png', siteOrigin).href,
-}).replace(/</g, '\\u003c');
+const shareText = post ? `${post.title} — ${post.kicker || 'Essay'}` : '';
+const shareLinks = post
+  ? [
+      {
+        label: 'X',
+        href: `https://twitter.com/intent/tweet?text=${encodeURIComponent(post.title)}&url=${encodeURIComponent(canonical)}`,
+      },
+      {
+        label: 'LinkedIn',
+        href: `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(canonical)}`,
+      },
+      {
+        label: 'WhatsApp',
+        href: `https://wa.me/?text=${encodeURIComponent(`${post.title} ${canonical}`)}`,
+      },
+      {
+        label: 'Email',
+        href: `mailto:?subject=${encodeURIComponent(post.title)}&body=${encodeURIComponent(`${post.standfirst}\n\n${canonical}`)}`,
+        external: false,
+      },
+    ]
+  : [];
 ---
 
-<BaseLayout
-  title={pageTitle}
-  description={data.standfirst}
-  path={path}
-  ogType="article"
-  publishedTime={dateISO}
-  bodyClass="essay-body"
->
-  <script is:inline type="application/ld+json" slot="head" set:html={jsonLd}></script>
-
-  <div class="essay-sheet">
-    <header class="essay-bar">
-      <a class="brand" href="/" aria-label="Uzoukwu Michael — home">UM<span>.</span></a>
-      <nav class="essay-nav" aria-label="Essay navigation">
-        <a href="/writing/">← Notebook</a>
-        <a class="secondary" href="/#work">Work</a>
-        <a href="/#contact">Contact</a>
-      </nav>
-    </header>
-
-    <main class="essay-main" id="main">
-      <article class="essay">
-        <header class="essay-head">
-          <div class="essay-meta-top">
-            {data.startHere && <span class="essay-flag">Start here</span>}
-            <span class="essay-kicker">{data.kicker}</span>
-          </div>
-          <h1>{data.title}</h1>
-          <p class="essay-standfirst">{data.standfirst}</p>
-          <div class="essay-meta">
-            <span>{dateLabel}</span>
-            <span aria-hidden="true">·</span>
-            <span>{minutes}</span>
-            <span aria-hidden="true">·</span>
-            <span>By Uzoukwu Michael</span>
-          </div>
+{
+  !post ? (
+    <NotFound path="/404/" />
+  ) : (
+    <BaseLayout
+      title={post.seoTitle || `${post.title} — Uzoukwu Michael`}
+      description={post.seoDescription || post.standfirst || site.description}
+      path={path}
+      ogType="article"
+      publishedTime={published}
+      modifiedTime={modified}
+      section={post.kicker}
+      tags={post.tags}
+      ogImage={post.coverUrl ?? undefined}
+      ogImageAlt={post.coverAlt || post.title}
+      bodyClass="essay-body"
+      jsonLd={articleGraph(post, origin, { wordCount, image: post.coverUrl ?? undefined })}
+    >
+      <div class="essay-sheet">
+        <header class="essay-bar">
+          <a class="brand" href="/" aria-label="Uzoukwu Michael — home">UM<span>.</span></a>
+          <nav class="essay-nav" aria-label="Essay navigation">
+            <a href="/writing/">← Notebook</a>
+            <a class="secondary" href="/signal/">Signal</a>
+            <a class="secondary" href="/#work">Work</a>
+            <a href="/#contact">Contact</a>
+          </nav>
         </header>
 
-        <div class="prose">
-          <Content />
-        </div>
+        <main class="essay-main" id="main">
+          <article class="essay">
+            <header class="essay-head">
+              <div class="essay-meta-top">
+                {post.startHere && <span class="essay-flag">Start here</span>}
+                <span class="essay-kicker">{post.kicker}</span>
+              </div>
+              <h1>{post.title}</h1>
+              {post.standfirst && <p class="essay-standfirst">{post.standfirst}</p>}
+              <div class="essay-meta">
+                <span>{formatFullDate(published)}</span>
+                <span aria-hidden="true">·</span>
+                <span>{minutes}</span>
+                <span aria-hidden="true">·</span>
+                <span>By Uzoukwu Michael</span>
+              </div>
+              {
+                post.tags.length > 0 && (
+                  <div class="essay-tags" aria-label="Tags">
+                    {post.tags.map((tag) => (
+                      <span>{tag}</span>
+                    ))}
+                  </div>
+                )
+              }
+            </header>
 
-        <footer class="essay-foot">
-          <div class="essay-author">
-            <img src="/avatar.jpg" width="52" height="52" alt="" loading="lazy" />
-            <div>
-              <b>Uzoukwu Michael</b>
-              <p>
-                Founder and programmer in Imo State, Nigeria. Founder &amp; CEO of Nexus
-                Intelligence. I build AI products for markets that are usually served last.{' '}
-                <a href="/">More about my work →</a>
-              </p>
+            {
+              post.coverUrl && (
+                <figure class="essay-cover">
+                  <img
+                    src={post.coverUrl}
+                    alt={post.coverAlt || shareText || post.title}
+                    loading="eager"
+                    decoding="async"
+                  />
+                </figure>
+              )
+            }
+
+            <div class="prose" set:html={bodyHtml} />
+
+            <div class="essay-share" aria-label="Share this essay">
+              <span class="lbl">Share</span>
+              {
+                shareLinks.map((link) => (
+                  <a
+                    class="share-btn"
+                    href={link.href}
+                    target={link.external === false ? undefined : '_blank'}
+                    rel={link.external === false ? undefined : 'noopener'}
+                  >
+                    {link.label}
+                  </a>
+                ))
+              }
+              <button class="share-btn" type="button" data-copy-link={canonical}>Copy link</button>
             </div>
-          </div>
-          <div class="essay-actions">
-            <a class="btn btn-solid" href={site.linkedin} target="_blank" rel="noopener">
-              Disagree? Message me <span class="arr" aria-hidden="true">↗</span>
-            </a>
-            <a class="btn btn-ghost" href="/writing/">
-              All writing <span class="arr" aria-hidden="true">→</span>
-            </a>
-          </div>
+
+            <footer class="essay-foot">
+              <div class="essay-author">
+                <img src="/avatar.jpg" width="52" height="52" alt="" loading="lazy" />
+                <div>
+                  <b>Uzoukwu Michael</b>
+                  <p>
+                    Founder, programmer and GTM researcher in Imo State, Nigeria. Founder &amp; CEO of
+                    Nexus Intelligence. I build AI products and research go-to-market for markets that
+                    are usually served last. <a href="/">More about my work →</a>
+                  </p>
+                </div>
+              </div>
+              <div class="essay-actions">
+                <a class="btn btn-solid" href={site.linkedin} target="_blank" rel="noopener">
+                  Disagree? Message me <span class="arr" aria-hidden="true">↗</span>
+                </a>
+                <a class="btn btn-ghost" href="/writing/">
+                  All writing <span class="arr" aria-hidden="true">→</span>
+                </a>
+                <a class="btn btn-ghost" href="/#ask">
+                  Ask the site <span class="arr" aria-hidden="true">→</span>
+                </a>
+              </div>
+            </footer>
+          </article>
+
+          {
+            nextPost && (
+              <aside class="essay-next" aria-label="Read next">
+                <div class="kicker">Read next</div>
+                <a href={`/writing/${nextPost.slug}/`}>
+                  <h2>{nextPost.title}</h2>
+                  <p>{nextPost.standfirst}</p>
+                  <span class="essay-next-more">Read the essay →</span>
+                </a>
+              </aside>
+            )
+          }
+        </main>
+
+        <footer class="essay-bottom">
+          <span>© 2026 Uzoukwu Michael · Imo State, Nigeria</span>
+          <span class="essay-bottom-links">
+            <a href="/">Home</a>
+            <a href="/writing/">Writing</a>
+            <a href="/signal/">Signal</a>
+            <a href="/rss.xml">RSS</a>
+            <a href={site.linkedin} target="_blank" rel="noopener">LinkedIn</a>
+            <a href={site.github} target="_blank" rel="noopener">GitHub</a>
+          </span>
         </footer>
-      </article>
+      </div>
+    </BaseLayout>
+  )
+}
 
-      {nextEntry && (
-        <aside class="essay-next" aria-label="Read next">
-          <div class="kicker">Read next</div>
-          <a href={`/writing/${nextEntry.id}/`}>
-            <h2>{nextEntry.data.title}</h2>
-            <p>{nextEntry.data.standfirst}</p>
-            <span class="essay-next-more">Read the essay →</span>
-          </a>
-        </aside>
-      )}
-    </main>
-
-    <footer class="essay-bottom">
-      <span>© 2026 Uzoukwu Michael · Imo State, Nigeria</span>
-      <span class="essay-bottom-links">
-        <a href="/">Home</a>
-        <a href="/writing/">Writing</a>
-        <a href="/rss.xml">RSS</a>
-        <a href={site.linkedin} target="_blank" rel="noopener">LinkedIn</a>
-      </span>
-    </footer>
-  </div>
-</BaseLayout>
+<script>
+  const copyBtn = document.querySelector<HTMLButtonElement>('[data-copy-link]');
+  if (copyBtn) {
+    let resetTimer: number | undefined;
+    copyBtn.addEventListener('click', async () => {
+      const value = copyBtn.dataset.copyLink || location.href;
+      let copied = false;
+      try {
+        await navigator.clipboard.writeText(value);
+        copied = true;
+      } catch {
+        const helper = document.createElement('textarea');
+        helper.value = value;
+        helper.setAttribute('readonly', '');
+        helper.style.position = 'fixed';
+        helper.style.opacity = '0';
+        document.body.appendChild(helper);
+        helper.select();
+        try {
+          copied = document.execCommand('copy');
+        } catch {
+          copied = false;
+        }
+        helper.remove();
+      }
+      copyBtn.dataset.copied = copied ? 'true' : 'false';
+      copyBtn.textContent = copied ? 'Copied ✓' : 'Copy failed';
+      window.clearTimeout(resetTimer);
+      resetTimer = window.setTimeout(() => {
+        copyBtn.dataset.copied = 'false';
+        copyBtn.textContent = 'Copy link';
+      }, 2200);
+    });
+  }
+</script>

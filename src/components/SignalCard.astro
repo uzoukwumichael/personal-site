@@ -1,0 +1,92 @@
+---
+import type { FeedItem } from '../lib/server/feed';
+import { formatDateShort } from '../lib/format';
+
+interface Props {
+  item: FeedItem;
+  headingLevel?: 'h2' | 'h3';
+}
+
+const { item } = Astro.props;
+const kindLabel = item.kind === 'image' ? 'Photo' : item.kind === 'video' ? 'Clip' : 'Note';
+const date = new Date(item.createdAt);
+const iso = Number.isNaN(date.getTime()) ? item.createdAt : date.toISOString();
+const dateLabel = formatDateShort(date);
+const isExternal = (url: string | null) => Boolean(url && /^https?:\/\//i.test(url));
+const linkExternal = isExternal(item.linkUrl);
+const crossExternal = isExternal(item.crosspostUrl);
+const altText = item.mediaAlt?.trim() || item.body.trim().slice(0, 140) || 'Photo from Uzoukwu Michael';
+const ratio =
+  item.mediaWidth && item.mediaHeight ? `${item.mediaWidth} / ${item.mediaHeight}` : undefined;
+---
+
+<article class:list={['signal-card', `signal-${item.kind}`]} id={`item-${item.id}`}>
+  <header class="sig-head">
+    <span class="sig-kind">{kindLabel}</span>
+    <time datetime={iso}>{dateLabel}</time>
+  </header>
+
+  {item.body && <p class="sig-body">{item.body}</p>}
+
+  {
+    item.kind === 'image' && item.mediaUrl && (
+      <figure class="sig-media">
+        <img
+          src={item.mediaUrl}
+          alt={altText}
+          width={item.mediaWidth ?? undefined}
+          height={item.mediaHeight ?? undefined}
+          style={ratio ? `aspect-ratio:${ratio}` : undefined}
+          loading="lazy"
+          decoding="async"
+        />
+      </figure>
+    )
+  }
+
+  {
+    item.kind === 'video' && item.mediaUrl && (
+      <figure class="sig-media sig-video">
+        <video
+          controls
+          preload="metadata"
+          playsinline
+          width={item.mediaWidth ?? undefined}
+          height={item.mediaHeight ?? undefined}
+          style={ratio ? `aspect-ratio:${ratio}` : undefined}
+          aria-label={item.mediaAlt?.trim() || 'Video clip'}
+        >
+          <source src={item.mediaUrl} type={item.mediaType || 'video/mp4'} />
+          Your browser cannot play this clip. <a href={item.mediaUrl}>Download it instead</a>.
+        </video>
+      </figure>
+    )
+  }
+
+  {
+    (item.linkUrl || item.crosspostUrl) && (
+      <footer class="sig-links">
+        {item.linkUrl && (
+          <a
+            class="sig-more"
+            href={item.linkUrl}
+            target={linkExternal ? '_blank' : undefined}
+            rel={linkExternal ? 'noopener' : undefined}
+          >
+            {item.linkLabel || 'Read more'} <span aria-hidden="true">{linkExternal ? '↗' : '→'}</span>
+          </a>
+        )}
+        {item.crosspostUrl && (
+          <a
+            class="sig-cross"
+            href={item.crosspostUrl}
+            target={crossExternal ? '_blank' : undefined}
+            rel={crossExternal ? 'noopener' : undefined}
+          >
+            Also on {item.crosspostLabel || 'social'} <span aria-hidden="true">↗</span>
+          </a>
+        )}
+      </footer>
+    )
+  }
+</article>

@@ -10,6 +10,12 @@ node_modules/
 .env.*
 !.env.example
 
+# local runtime data: SQLite database + uploaded media (never commit)
+data/
+*.db
+*.db-shm
+*.db-wal
+
 # design archive — local-only concept mockups (not built or deployed)
 options/
 

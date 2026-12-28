@@ -1,0 +1,355 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { listMedia } from '../../lib/server/media';
+
+const media = listMedia();
+const totalBytes = media.reduce((sum, item) => sum + item.size, 0);
+const fmtSize = (bytes: number) => {
+  if (bytes <= 0) return '0 KB';
+  return bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+};
+---
+
+<AdminLayout title="Media" active="media">
+  <header class="admin-head">
+    <div>
+      <div class="admin-kicker">Library</div>
+      <h1>Media</h1>
+      <p class="admin-sub">
+        <span data-media-count>{media.length}</span> <span data-media-count-word>{media.length === 1 ? 'file' : 'files'}</span>
+        {' · '}<span data-media-bytes>{fmtSize(totalBytes)}</span> stored in <code>./data/uploads</code> and served
+        from <code>/media/…</code>. Uploaded photos are converted to WebP; videos are kept as MP4 or WebM.
+      </p>
+    </div>
+  </header>
+
+  <div class="upload-zone" data-upload-zone>
+    <div class="upload-zone-copy">
+      <b>Drop pictures or clips here</b>
+      <span>
+        Or choose files below. Photos: JPG, PNG, WebP, GIF, AVIF up to 15 MB each. Videos: MP4 or WebM up to
+        150 MB each. Several at once is fine.
+      </span>
+    </div>
+    <input
+      type="file"
+      id="mediaFiles"
+      accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm,.mp4,.m4v,.webm"
+      multiple
+      hidden
+    />
+    <button class="admin-btn primary" type="button" data-pick-files>Choose files</button>
+  </div>
+  <p class="field" style="margin: -8px 0 20px;">
+    <span class="hint" data-upload-status role="status" aria-live="polite"></span>
+  </p>
+
+  <div class="media-grid" data-media-grid hidden={media.length === 0}>
+    {
+      media.map((item) => {
+        const name = item.originalName || item.filename;
+        return (
+          <article
+            class="media-card"
+            data-media-card
+            data-media-id={item.id}
+            data-url={item.url}
+            data-filename={item.filename}
+            data-bytes={item.size}
+          >
+            <div class="media-thumb">
+              <span class:list={['badge media-kind', item.kind]}>{item.kind === 'video' ? 'Clip' : 'Photo'}</span>
+              {item.kind === 'video' ? (
+                <video src={item.url} muted playsinline preload="metadata" controls></video>
+              ) : (
+                <img src={item.url} alt={item.alt} loading="lazy" decoding="async" />
+              )}
+            </div>
+            <div class="media-body">
+              <div class="media-name" title={name}>{name}</div>
+              <div class="media-facts">
+                {item.width && item.height ? `${item.width}×${item.height} · ` : ''}
+                {fmtSize(item.size)} · {item.usage ? `Used ×${item.usage}` : 'Unused'}
+              </div>
+              <div class="media-alt">
+                <label class="sr-only" for={`media-alt-${item.id}`}>Alt text for {name}</label>
+                <input
+                  id={`media-alt-${item.id}`}
+                  type="text"
+                  maxlength="240"
+                  value={item.alt}
+                  placeholder="Alt text…"
+                  data-alt-input
+                />
+                <button class="admin-btn small" type="button" data-save-alt>Save</button>
+              </div>
+              <div class="media-actions">
+                <button class="admin-btn small ghost" type="button" data-copy-url>Copy URL</button>
+                <a class="admin-btn small ghost" href={item.url} target="_blank" rel="noopener">Open ↗</a>
+                <button class="admin-btn small danger push" type="button" data-delete-media>Delete</button>
+              </div>
+            </div>
+          </article>
+        );
+      })
+    }
+  </div>
+
+  <div class="admin-empty" data-media-empty hidden={media.length > 0}>
+    <h1>The library is empty</h1>
+    <p>Upload a photo or clip above. Files you upload here can be used as essay covers, in Signal posts, or linked from anywhere on the site.</p>
+  </div>
+</AdminLayout>
+
+<script>
+  import { api, confirmAction, toast } from '../../scripts/admin';
+
+  type MediaRecord = {
+    id: number;
+    filename: string;
+    url: string;
+    originalName: string | null;
+    mime: string;
+    size: number;
+    width: number | null;
+    height: number | null;
+    kind: 'image' | 'video';
+    alt: string;
+    createdAt: string;
+    usage?: number;
+  };
+
+  const zone = document.querySelector<HTMLElement>('[data-upload-zone]')!;
+  const fileInput = document.getElementById('mediaFiles') as HTMLInputElement;
+  const pickBtn = document.querySelector<HTMLButtonElement>('[data-pick-files]')!;
+  const statusEl = document.querySelector<HTMLElement>('[data-upload-status]')!;
+  const grid = document.querySelector<HTMLElement>('[data-media-grid]')!;
+  const emptyEl = document.querySelector<HTMLElement>('[data-media-empty]')!;
+  const countEl = document.querySelector<HTMLElement>('[data-media-count]')!;
+  const countWordEl = document.querySelector<HTMLElement>('[data-media-count-word]')!;
+  const bytesEl = document.querySelector<HTMLElement>('[data-media-bytes]')!;
+
+  let totalBytes = 0;
+  let uploading = false;
+
+  function esc(value: string): string {
+    return value
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function fmtSize(bytes: number): string {
+    if (bytes <= 0) return '0 KB';
+    if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  }
+
+  // Seed the running total from the exact byte sizes on the cards.
+  totalBytes = Array.from(grid.querySelectorAll<HTMLElement>('[data-media-card]')).reduce(
+    (sum, card) => sum + Number(card.dataset.bytes || 0),
+    0,
+  );
+
+  function refreshStats() {
+    const cards = grid.querySelectorAll<HTMLElement>('[data-media-card]');
+    countEl.textContent = String(cards.length);
+    countWordEl.textContent = cards.length === 1 ? 'file' : 'files';
+    bytesEl.textContent = fmtSize(totalBytes);
+    const hasCards = cards.length > 0;
+    grid.hidden = !hasCards;
+    emptyEl.hidden = hasCards;
+  }
+
+  function cardHtml(m: MediaRecord): string {
+    const name = m.originalName || m.filename;
+    const dims = m.width && m.height ? `${m.width}×${m.height} · ` : '';
+    const facts = `${dims}${fmtSize(m.size)} · ${m.usage ? `Used ×${m.usage}` : 'Unused'}`;
+    const thumb =
+      m.kind === 'video'
+        ? `<video src="${esc(m.url)}" muted playsinline preload="metadata" controls></video>`
+        : `<img src="${esc(m.url)}" alt="${esc(m.alt)}" loading="lazy" decoding="async" />`;
+    return `
+      <article class="media-card" data-media-card data-media-id="${m.id}" data-url="${esc(m.url)}" data-filename="${esc(m.filename)}" data-bytes="${m.size}">
+        <div class="media-thumb">
+          <span class="badge media-kind ${m.kind}">${m.kind === 'video' ? 'Clip' : 'Photo'}</span>
+          ${thumb}
+        </div>
+        <div class="media-body">
+          <div class="media-name" title="${esc(name)}">${esc(name)}</div>
+          <div class="media-facts">${esc(facts)}</div>
+          <div class="media-alt">
+            <label class="sr-only" for="media-alt-${m.id}">Alt text for ${esc(name)}</label>
+            <input id="media-alt-${m.id}" type="text" maxlength="240" value="${esc(m.alt)}" placeholder="Alt text…" data-alt-input />
+            <button class="admin-btn small" type="button" data-save-alt>Save</button>
+          </div>
+          <div class="media-actions">
+            <button class="admin-btn small ghost" type="button" data-copy-url>Copy URL</button>
+            <a class="admin-btn small ghost" href="${esc(m.url)}" target="_blank" rel="noopener">Open ↗</a>
+            <button class="admin-btn small danger push" type="button" data-delete-media>Delete</button>
+          </div>
+        </div>
+      </article>`;
+  }
+
+  // ---- Uploads ---------------------------------------------------------------
+  async function uploadFiles(fileList: FileList | File[]) {
+    const files = Array.from(fileList);
+    if (!files.length || uploading) return;
+    uploading = true;
+    zone.classList.add('is-busy');
+    pickBtn.disabled = true;
+
+    let ok = 0;
+    const failures: string[] = [];
+    for (let i = 0; i < files.length; i += 1) {
+      const file = files[i]!;
+      statusEl.textContent = `Uploading ${i + 1} of ${files.length}: ${file.name}`;
+      const data = new FormData();
+      data.append('file', file);
+      try {
+        const result = await api<{ media: MediaRecord }>('/api/admin/upload', { method: 'POST', body: data });
+        ok += 1;
+        totalBytes += result.media.size;
+        grid.insertAdjacentHTML('afterbegin', cardHtml(result.media));
+        refreshStats();
+      } catch (error) {
+        failures.push(`${file.name}: ${error instanceof Error ? error.message : 'upload failed'}`);
+      }
+    }
+
+    uploading = false;
+    zone.classList.remove('is-busy');
+    pickBtn.disabled = false;
+    fileInput.value = '';
+    statusEl.textContent = ok
+      ? `${ok} ${ok === 1 ? 'file' : 'files'} uploaded.`
+      : `${failures.length} ${failures.length === 1 ? 'file' : 'files'} failed.`;
+    if (failures.length) {
+      toast(failures[0]!, 'error');
+    } else {
+      toast(`Uploaded ${ok} ${ok === 1 ? 'file' : 'files'}.`, 'ok');
+    }
+    window.setTimeout(() => {
+      if (!uploading) statusEl.textContent = '';
+    }, 5000);
+  }
+
+  pickBtn.addEventListener('click', () => fileInput.click());
+  zone.addEventListener('click', (event) => {
+    if ((event.target as HTMLElement).closest('button')) return;
+    if (!uploading) fileInput.click();
+  });
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files?.length) uploadFiles(fileInput.files);
+  });
+  zone.addEventListener('dragover', (event) => {
+    event.preventDefault();
+    zone.classList.add('is-drag');
+  });
+  zone.addEventListener('dragleave', () => zone.classList.remove('is-drag'));
+  zone.addEventListener('drop', (event) => {
+    event.preventDefault();
+    zone.classList.remove('is-drag');
+    const files = event.dataTransfer?.files;
+    if (files?.length) uploadFiles(files);
+  });
+
+  // ---- Card actions (delegated) ---------------------------------------------
+  async function copyText(text: string): Promise<boolean> {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      const helper = document.createElement('textarea');
+      helper.value = text;
+      helper.setAttribute('readonly', '');
+      helper.style.position = 'fixed';
+      helper.style.opacity = '0';
+      document.body.appendChild(helper);
+      helper.select();
+      let copied = false;
+      try {
+        copied = document.execCommand('copy');
+      } catch {
+        copied = false;
+      }
+      helper.remove();
+      return copied;
+    }
+  }
+
+  grid.addEventListener('click', async (event) => {
+    const target = event.target as HTMLElement;
+    const card = target.closest<HTMLElement>('[data-media-card]');
+    if (!card) return;
+    const id = card.dataset.mediaId;
+    const url = card.dataset.url || '';
+    const filename = card.dataset.filename || 'file';
+
+    // Save alt text
+    const saveAlt = target.closest<HTMLButtonElement>('[data-save-alt]');
+    if (saveAlt && id) {
+      const input = card.querySelector<HTMLInputElement>('[data-alt-input]');
+      const alt = input?.value.trim() ?? '';
+      saveAlt.disabled = true;
+      const label = saveAlt.textContent;
+      saveAlt.textContent = 'Saving…';
+      try {
+        await api(`/api/admin/media/${id}`, { method: 'PATCH', json: { alt } });
+        const img = card.querySelector<HTMLImageElement>('.media-thumb img');
+        if (img) img.alt = alt;
+        const video = card.querySelector<HTMLVideoElement>('.media-thumb video');
+        if (video) video.setAttribute('aria-label', alt || 'Video clip');
+        toast('Alt text saved.', 'ok');
+      } catch (error) {
+        toast(error instanceof Error ? error.message : 'Could not save alt text.', 'error');
+      } finally {
+        saveAlt.disabled = false;
+        saveAlt.textContent = label;
+      }
+      return;
+    }
+
+    // Copy URL
+    const copyBtn = target.closest<HTMLButtonElement>('[data-copy-url]');
+    if (copyBtn) {
+      const absolute = /^https?:\/\//i.test(url) ? url : `${location.origin}${url}`;
+      const copied = await copyText(absolute);
+      if (copied) {
+        const label = copyBtn.textContent;
+        copyBtn.textContent = 'Copied ✓';
+        window.setTimeout(() => {
+          copyBtn.textContent = label;
+        }, 1800);
+        toast('Link copied to clipboard.', 'ok');
+      } else {
+        toast('Could not copy automatically. Use Open and copy from the address bar.', 'error');
+      }
+      return;
+    }
+
+    // Delete
+    const delBtn = target.closest<HTMLButtonElement>('[data-delete-media]');
+    if (delBtn && id) {
+      if (!confirmAction(`Delete ${filename} from the library? This removes the file from disk.`)) return;
+      delBtn.disabled = true;
+      const label = delBtn.textContent;
+      delBtn.textContent = 'Deleting…';
+      try {
+        await api(`/api/admin/media/${id}`, { method: 'DELETE' });
+        const bytes = Number(card.dataset.bytes || 0);
+        totalBytes = Math.max(0, totalBytes - bytes);
+        card.remove();
+        refreshStats();
+        toast('File deleted.', 'ok');
+      } catch (error) {
+        delBtn.disabled = false;
+        delBtn.textContent = label;
+        toast(error instanceof Error ? error.message : 'Could not delete that file.', 'error');
+      }
+    }
+  });
+</script>

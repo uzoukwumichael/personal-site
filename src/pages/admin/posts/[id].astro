@@ -1,0 +1,26 @@
+---
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import PostEditor from '../../../components/PostEditor.astro';
+import { getPostById } from '../../../lib/server/posts';
+
+const id = Number(Astro.params.id);
+const post = Number.isInteger(id) && id > 0 ? getPostById(id) : null;
+
+if (!post) {
+  Astro.response.status = 404;
+}
+---
+
+{
+  post ? (
+    <PostEditor post={post} />
+  ) : (
+    <AdminLayout title="Post not found" active="posts">
+      <div class="admin-empty">
+        <h1>Post not found</h1>
+        <p>That post does not exist — it may have been deleted, or the link is off by a digit.</p>
+        <a class="admin-btn primary" href="/admin/posts">Back to all posts</a>
+      </div>
+    </AdminLayout>
+  )
+}

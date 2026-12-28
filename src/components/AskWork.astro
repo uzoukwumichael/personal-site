@@ -31,38 +31,86 @@ const noiseBars = [
 ];
 ---
 
-<aside class="terminal" id="ask" aria-label="Ask my work — interactive terminal">
+<aside class="terminal ask-terminal" id="ask" aria-label="Ask my work — site assistant">
   <div class="term-head">
     <div class="dots" aria-hidden="true"><i></i><i></i><i></i></div>
-    <span class="title">ask-work.terminal — uzoukwu@signal</span>
-    <span class="ver">v2026.12</span>
+    <span class="title">ask.terminal — uzoukwu@signal</span>
+    <span class="ver" data-ask-mode>site assistant</span>
   </div>
 
   <div class="term-body">
     <div class="tline"><span class="prompt">$</span> whoami</div>
-    <div class="tout">uzoukwu michael — founder / programmer / writer</div>
+    <div class="tout">uzoukwu michael — founder / programmer / gtm researcher</div>
 
     <div class="tline"><span class="prompt">$</span> cat thesis.txt</div>
-    <div class="tout quote">“Markets usually served last deserve software built like it matters.”</div>
+    <div class="tout quote">"Markets usually served last deserve software built like it matters."</div>
 
     <div class="tline"><span class="prompt">$</span> nexus --status</div>
     <div class="tout">
       <span class="warn">● RELAUNCHING</span> — daily briefings, 7 regional editions, fill-aware trade setups
     </div>
 
-    <div class="term-ask">
-      <div class="tline"><span class="prompt">$</span> ask <span class="cursor" aria-hidden="true">▌</span></div>
-      <div class="chips" role="group" aria-label="Questions to ask about my work">
-        {askQuestions.map((item) => (
-          <button type="button" data-answer={item.answer} aria-pressed="false">{item.question}</button>
-        ))}
+    <div class="term-ask" data-ask-root>
+      <div class="ask-top">
+        <div class="tline"><span class="prompt">$</span> ask</div>
+        <span class="ask-status" data-ask-status data-state="idle">Ready</span>
       </div>
-      <div class="answer" id="askAnswer">
-        Pick a question. Answers are short and scripted for now — written from real project notes, not generated live.
+
+      <div class="ask-log" data-ask-log role="log" aria-label="Conversation with the site assistant">
+        <div class="ask-msg bot">
+          <p>
+            Ask me anything about Uzoukwu’s work, GTM research, the projects or how to get in touch.
+            I answer from this site’s notes only.
+          </p>
+        </div>
       </div>
-      <p class="sr-only" id="askLive" role="status" aria-live="polite"></p>
+
+      <div class="chips" role="group" aria-label="Suggested questions">
+        {
+          askQuestions.map((item) => (
+            <button type="button" data-ask-chip data-question={item.question} data-answer={item.answer}>
+              {item.question}
+            </button>
+          ))
+        }
+      </div>
+
+      <form class="ask-form" data-ask-form autocomplete="off">
+        <label class="sr-only" for="askInput">Ask a question about Uzoukwu’s work</label>
+        <input
+          id="askInput"
+          data-ask-input
+          name="question"
+          type="text"
+          maxlength="400"
+          placeholder="Ask about the work, GTM research or how to reach me…"
+          enterkeyhint="send"
+        />
+        <button type="submit" data-ask-send>
+          <span data-ask-send-label>Ask</span>
+          <span class="arr" aria-hidden="true">→</span>
+        </button>
+      </form>
+
+      <p class="ask-note">
+        Free AI assistant, grounded in this site. No account needed; conversations are not stored.
+      </p>
+      <p class="sr-only" data-ask-live role="status" aria-live="polite"></p>
+
       <noscript>
-        <p class="nojs-note">JavaScript is off, so the chips are resting. The rest of the page works fine without it.</p>
+        <div class="ask-noscript">
+          <p>The assistant needs JavaScript. These are the short answers it starts from:</p>
+          <dl>
+            {
+              askQuestions.map((item) => (
+                <>
+                  <dt>{item.question}</dt>
+                  <dd>{item.answer}</dd>
+                </>
+              ))
+            }
+          </dl>
+        </div>
       </noscript>
     </div>
   </div>
@@ -70,52 +118,243 @@ const noiseBars = [
   <div class="term-foot" aria-hidden="true">
     <span>NOISE</span>
     <div class="bars">
-      {noiseBars.map((bar) => (
-        <i class={bar.s ? 's' : undefined} style={`--h:${bar.h}px;--o:${bar.o}`}></i>
-      ))}
+      {noiseBars.map((bar) => <i class={bar.s ? 's' : undefined} style={`--h:${bar.h}px;--o:${bar.o}`}></i>)}
     </div>
     <span class="sig">SIGNAL</span>
   </div>
 </aside>
 
 <script>
-  const root = document.getElementById('ask');
-  if (root) {
-    const chips = Array.from(root.querySelectorAll<HTMLButtonElement>('.chips button'));
-    const answer = root.querySelector<HTMLElement>('#askAnswer');
-    const live = root.querySelector<HTMLElement>('#askLive');
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let timer = 0;
+  type Turn = { role: 'user' | 'assistant'; content: string };
 
-    const showAnswer = (text: string) => {
-      window.clearInterval(timer);
-      if (live) live.textContent = text;
-      if (!answer) return;
-      if (reduce) {
-        answer.textContent = text;
+  const root = document.querySelector<HTMLElement>('[data-ask-root]');
+  if (root) {
+    const log = root.querySelector<HTMLElement>('[data-ask-log]')!;
+    const form = root.querySelector<HTMLFormElement>('[data-ask-form]')!;
+    const input = root.querySelector<HTMLInputElement>('[data-ask-input]')!;
+    const sendBtn = root.querySelector<HTMLButtonElement>('[data-ask-send]')!;
+    const sendLabel = root.querySelector<HTMLElement>('[data-ask-send-label]')!;
+    const statusEl = root.querySelector<HTMLElement>('[data-ask-status]')!;
+    const modeEl = document.querySelector<HTMLElement>('[data-ask-mode]');
+    const live = root.querySelector<HTMLElement>('[data-ask-live]');
+    const chips = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-ask-chip]'));
+
+    const history: Turn[] = [];
+    let busy = false;
+    let controller: AbortController | null = null;
+
+    /** An error the server explained in plain language (rate limit, validation). */
+    class AskError extends Error {}
+
+    const escapeHtml = (value: string) =>
+      value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+    const safeHref = (raw: string): string | null => {
+      const href = raw.trim();
+      if (href.startsWith('/') || href.startsWith('#')) return href;
+      if (/^https?:\/\//i.test(href)) return href;
+      if (/^mailto:[^\s]+@[^\s]+$/i.test(href)) return href;
+      return null;
+    };
+
+    /** Tiny, safe Markdown subset for streamed answers: bold, code, links, line breaks. */
+    const renderLite = (raw: string): string => {
+      let html = escapeHtml(raw);
+      html = html.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_match, label: string, url: string) => {
+        const href = safeHref(url.replace(/&amp;/g, '&'));
+        if (!href) return label;
+        const external = /^https?:\/\//i.test(href);
+        return `<a href="${escapeHtml(href)}"${external ? ' target="_blank" rel="noopener noreferrer"' : ''}>${label}</a>`;
+      });
+      html = html.replace(/`([^`\n]+)`/g, '<code>$1</code>');
+      html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+      html = html.replace(/\n{2,}/g, '<br /><br />').replace(/\n/g, '<br />');
+      return html;
+    };
+
+    const scrollLog = () => {
+      log.scrollTop = log.scrollHeight;
+    };
+
+    const setStatus = (text: string, state: 'idle' | 'thinking' | 'streaming' | 'error' = 'idle') => {
+      statusEl.textContent = text;
+      statusEl.dataset.state = state;
+    };
+
+    const setBusy = (value: boolean) => {
+      busy = value;
+      form.classList.toggle('is-busy', value);
+      sendBtn.classList.toggle('is-stop', value);
+      sendLabel.textContent = value ? 'Stop' : 'Ask';
+      const arrow = sendBtn.querySelector<HTMLElement>('.arr');
+      if (arrow) arrow.textContent = value ? '■' : '→';
+    };
+
+    const addMessage = (role: 'user' | 'assistant', text: string) => {
+      const wrap = document.createElement('div');
+      wrap.className = `ask-msg ${role}`;
+      const body = document.createElement('div');
+      body.className = 'ask-text';
+      if (role === 'user') body.textContent = text;
+      else body.innerHTML = renderLite(text);
+      wrap.appendChild(body);
+      log.appendChild(wrap);
+      scrollLog();
+      return body;
+    };
+
+    const parseBlocks = (buffer: string): { events: { event: string; data: string }[]; rest: string } => {
+      const parts = buffer.split(/\r?\n\r?\n/);
+      const rest = parts.pop() ?? '';
+      const events: { event: string; data: string }[] = [];
+      for (const block of parts) {
+        let event = 'message';
+        const dataLines: string[] = [];
+        for (const line of block.split(/\r?\n/)) {
+          if (line.startsWith('event:')) event = line.slice(6).trim();
+          else if (line.startsWith('data:')) dataLines.push(line.slice(5).trim());
+        }
+        if (dataLines.length) events.push({ event, data: dataLines.join('\n') });
+      }
+      return { events, rest };
+    };
+
+    const ask = async (rawQuestion: string, scripted?: string) => {
+      const question = rawQuestion.trim().slice(0, 400);
+      if (!question) {
+        input.focus();
         return;
       }
-      let i = 0;
-      answer.textContent = '';
-      timer = window.setInterval(() => {
-        i += 2;
-        answer.textContent = text.slice(0, i);
-        if (i >= text.length) {
-          window.clearInterval(timer);
-          answer.textContent = text;
+      if (busy) return;
+
+      addMessage('user', question);
+      input.value = '';
+      setBusy(true);
+      setStatus('Thinking…', 'thinking');
+      if (live) live.textContent = 'Assistant is thinking.';
+
+      const answerEl = addMessage('assistant', '');
+      answerEl.parentElement?.classList.add('is-streaming');
+      let answer = '';
+      const state: { mode: 'ai' | 'index'; provider: string; note: string | null } = {
+        mode: 'index',
+        provider: 'Site index',
+        note: null,
+      };
+      let aborted = false;
+
+      controller = new AbortController();
+
+      try {
+        const response = await fetch('/api/ask', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ question, history: history.slice(-6) }),
+          signal: controller.signal,
+        });
+
+        if (!response.ok) {
+          const payload = (await response.json().catch(() => null)) as { error?: string } | null;
+          throw new AskError(payload?.error || 'The assistant is not answering right now.');
         }
-      }, 10);
+        if (!response.body) throw new Error('The assistant returned an empty response.');
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+
+        const handle = (event: string, data: string) => {
+          if (!data) return;
+          let parsed: Record<string, unknown>;
+          try {
+            parsed = JSON.parse(data) as Record<string, unknown>;
+          } catch {
+            return;
+          }
+          if (event === 'meta') {
+            state.mode = parsed.mode === 'ai' ? 'ai' : 'index';
+            state.provider = typeof parsed.provider === 'string' ? parsed.provider : state.mode === 'ai' ? 'AI' : 'Site index';
+            state.note = typeof parsed.note === 'string' ? parsed.note : null;
+            setStatus(state.mode === 'ai' ? `Live · ${state.provider}` : 'Site index', 'thinking');
+            if (modeEl) modeEl.textContent = state.mode === 'ai' ? `live · ${state.provider.toLowerCase()}` : 'site index';
+          } else if (event === 'token' && typeof parsed.t === 'string') {
+            answer += parsed.t;
+            answerEl.innerHTML = renderLite(answer);
+            setStatus(state.mode === 'ai' ? `Live · ${state.provider}` : 'Site index', 'streaming');
+            scrollLog();
+          }
+        };
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const { events, rest } = parseBlocks(buffer);
+          buffer = rest;
+          for (const item of events) handle(item.event, item.data);
+        }
+        buffer += decoder.decode();
+        if (buffer.trim()) {
+          const { events } = parseBlocks(`${buffer}\n\n`);
+          for (const item of events) handle(item.event, item.data);
+        }
+
+        answer = answer.trim();
+        if (!answer) {
+          answer = 'I did not get an answer back. Try asking again, or use the contact form below.';
+          answerEl.innerHTML = renderLite(answer);
+        } else if (state.note) {
+          const footnote = document.createElement('p');
+          footnote.className = 'ask-footnote';
+          footnote.textContent = state.note;
+          answerEl.parentElement?.appendChild(footnote);
+        }
+        history.push({ role: 'user', content: question });
+        history.push({ role: 'assistant', content: answer.slice(0, 600) });
+        if (history.length > 6) history.splice(0, history.length - 6);
+        setStatus(state.mode === 'ai' ? `Answered · ${state.provider}` : 'Answered from site index', 'idle');
+        if (live) live.textContent = 'Answer ready.';
+      } catch (error) {
+        aborted = error instanceof DOMException && error.name === 'AbortError';
+        if (aborted) {
+          if (!answer) answerEl.textContent = 'Stopped.';
+          setStatus('Stopped', 'idle');
+          if (live) live.textContent = 'Answer stopped.';
+        } else if (error instanceof AskError) {
+          answerEl.innerHTML = renderLite(error.message);
+          setStatus('Could not answer', 'error');
+          if (live) live.textContent = 'The assistant could not answer that.';
+          scrollLog();
+        } else {
+          answerEl.innerHTML = renderLite(
+            scripted ||
+              'The assistant could not be reached just now. Try again in a moment, or use the contact form below to reach Uzoukwu directly.',
+          );
+          setStatus('Offline — scripted answer', 'error');
+          if (live) live.textContent = 'The assistant is offline. A saved answer is shown instead.';
+          scrollLog();
+        }
+      } finally {
+        answerEl.parentElement?.classList.remove('is-streaming');
+        controller = null;
+        setBusy(false);
+      }
     };
+
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      if (busy) {
+        controller?.abort();
+        return;
+      }
+      const chip = chips.find((c) => c.dataset.question === input.value.trim());
+      void ask(input.value, chip?.dataset.answer);
+    });
 
     chips.forEach((chip) => {
       chip.addEventListener('click', () => {
-        chips.forEach((other) => {
-          other.classList.remove('active');
-          other.setAttribute('aria-pressed', 'false');
-        });
-        chip.classList.add('active');
-        chip.setAttribute('aria-pressed', 'true');
-        showAnswer(chip.getAttribute('data-answer') ?? '');
+        if (busy) return;
+        void ask(chip.dataset.question || chip.textContent || '', chip.dataset.answer);
       });
     });
   }

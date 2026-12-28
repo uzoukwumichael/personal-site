@@ -1,0 +1,573 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { listFeed } from '../../lib/server/feed';
+import { formatDateShort, timeAgo } from '../../lib/format';
+
+const items = listFeed({ includeHidden: true, limit: 200 });
+const editParam = Number(Astro.url.searchParams.get('edit'));
+const editing = Number.isInteger(editParam) && editParam > 0 ? items.find((item) => item.id === editParam) ?? null : null;
+const kind = editing?.kind ?? 'note';
+const liveCount = items.filter((item) => item.published).length;
+const today = new Date().toISOString().slice(0, 10);
+const dateValue = editing ? editing.createdAt.slice(0, 10) : today;
+const bodyPlaceholder = (k: string) =>
+  k === 'note'
+    ? 'What happened, what you noticed, what changed. A few lines is plenty.'
+    : k === 'image'
+      ? 'Optional caption for the photo.'
+      : 'Optional caption for the clip.';
+---
+
+<AdminLayout title="Signal" active="signal">
+  <header class="admin-head">
+    <div>
+      <div class="admin-kicker">Short updates</div>
+      <h1>Signal</h1>
+      <p class="admin-sub">
+        Notes, pictures and video clips that are shorter than an essay. Everything published here
+        appears on the home page and in the <a href="/signal/" target="_blank" rel="noopener" style="text-decoration: underline; text-underline-offset: 2px;">Signal archive ↗</a>.
+      </p>
+    </div>
+    {
+      editing && (
+        <div class="admin-actions">
+          <a class="admin-btn" href="/admin/signal">+ New Signal post</a>
+        </div>
+      )
+    }
+  </header>
+
+  <div class="signal-admin-grid">
+    <section class="admin-card" id="signal-form" aria-labelledby="signal-form-heading">
+      <div class="admin-card-head">
+        <h2 id="signal-form-heading">{editing ? `Edit Signal post #${editing.id}` : 'New Signal post'}</h2>
+        <span class="hint">{editing ? 'Changes go live on save' : 'Goes live immediately'}</span>
+      </div>
+
+      <form id="signalForm" data-item-id={editing?.id ?? ''} novalidate>
+        <div class="form-stack">
+          <div class="field">
+            <span class="label">Type</span>
+            <div class="kind-tabs" role="radiogroup" aria-label="Post type">
+              <label class="kind-opt">
+                <input type="radio" name="kind" value="note" checked={kind === 'note'} />
+                <span>Note</span>
+              </label>
+              <label class="kind-opt">
+                <input type="radio" name="kind" value="image" checked={kind === 'image'} />
+                <span>Photo</span>
+              </label>
+              <label class="kind-opt">
+                <input type="radio" name="kind" value="video" checked={kind === 'video'} />
+                <span>Clip</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="form-stack" data-media-fields hidden={kind === 'note'}>
+            <input type="hidden" name="mediaUrl" value={editing?.mediaUrl ?? ''} data-media="url" />
+            <input type="hidden" name="mediaType" value={editing?.mediaType ?? ''} data-media="type" />
+            <input type="hidden" name="mediaWidth" value={editing?.mediaWidth ?? ''} data-media="width" />
+            <input type="hidden" name="mediaHeight" value={editing?.mediaHeight ?? ''} data-media="height" />
+
+            <div class="drop-zone" data-drop-zone tabindex="0" role="button" aria-label="Upload a photo or video">
+              <input type="file" id="signalFile" data-signal-file tabindex="-1" />
+              <b data-media-label>{kind === 'video' ? 'Add a video clip' : 'Add a photo'}</b>
+              <span data-media-help>
+                Drop a file here, or click to choose. Photos: JPG, PNG, WebP, GIF, AVIF (15 MB max). Videos: MP4 or WebM (150 MB max).
+              </span>
+            </div>
+
+            <div class="media-selected" data-media-selected hidden>
+              <div class="media-preview" data-media-preview></div>
+              <p class="media-facts" data-media-meta></p>
+            </div>
+
+            <div class="field">
+              <label for="signal-alt">Alt text / description <span class="opt">optional but recommended</span></label>
+              <input
+                id="signal-alt"
+                name="mediaAlt"
+                type="text"
+                maxlength="240"
+                placeholder="Describe what is in the picture or clip for screen readers and search."
+                value={editing?.mediaAlt ?? ''}
+                data-field="mediaAlt"
+              />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="signal-body">
+              <span data-body-label>{kind === 'note' ? 'Note' : 'Caption'}</span>
+              <span class="char-count" data-counter="signalBody" data-max="1500">0 / 1500</span>
+            </label>
+            <textarea
+              id="signal-body"
+              name="body"
+              rows="4"
+              maxlength="1500"
+              placeholder={bodyPlaceholder(kind)}
+              data-field="signalBody"
+            >{editing?.body ?? ''}</textarea>
+          </div>
+
+          <div class="form-grid">
+            <div class="field">
+              <label for="signal-link-url">Link URL <span class="opt">optional</span></label>
+              <input
+                id="signal-link-url"
+                name="linkUrl"
+                type="text"
+                inputmode="url"
+                placeholder="https://… or /writing/slug/"
+                value={editing?.linkUrl ?? ''}
+                data-field="linkUrl"
+              />
+            </div>
+            <div class="field">
+              <label for="signal-link-label">Link label</label>
+              <input
+                id="signal-link-label"
+                name="linkLabel"
+                type="text"
+                maxlength="60"
+                placeholder="Read more"
+                value={editing?.linkLabel ?? ''}
+                data-field="linkLabel"
+              />
+            </div>
+            <div class="field">
+              <label for="signal-cross-url">Cross-post URL <span class="opt">optional</span></label>
+              <input
+                id="signal-cross-url"
+                name="crosspostUrl"
+                type="text"
+                inputmode="url"
+                placeholder="https://x.com/…"
+                value={editing?.crosspostUrl ?? ''}
+                data-field="crosspostUrl"
+              />
+            </div>
+            <div class="field">
+              <label for="signal-cross-label">Cross-post label</label>
+              <input
+                id="signal-cross-label"
+                name="crosspostLabel"
+                type="text"
+                maxlength="40"
+                placeholder="X, LinkedIn, Instagram…"
+                value={editing?.crosspostLabel ?? ''}
+                data-field="crosspostLabel"
+              />
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="field">
+              <label for="signal-date">Date</label>
+              <input id="signal-date" name="createdAt" type="date" value={dateValue} data-field="createdAt" />
+              <span class="hint">Backdate an older update if you are adding it late.</span>
+            </div>
+            <div class="field" style="justify-content: flex-end;">
+              <span class="label">Visibility</span>
+              <label class="check">
+                <input type="checkbox" name="published" checked={editing ? editing.published : true} data-field="published" />
+                <span>
+                  Visible on the site
+                  <small>Uncheck to keep it hidden in the admin.</small>
+                </span>
+              </label>
+            </div>
+          </div>
+
+          <div class="admin-actions">
+            <button class="admin-btn primary" type="submit" data-signal-save>
+              {editing ? 'Save changes' : 'Post to Signal'}
+            </button>
+            {
+              editing ? (
+                <a class="admin-btn ghost" href="/admin/signal">Cancel</a>
+              ) : (
+                <span class="hint">Links open in a new tab when they leave the site.</span>
+              )
+            }
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <section class="admin-card" aria-labelledby="feed-list-heading">
+      <div class="admin-card-head">
+        <h2 id="feed-list-heading">On Signal</h2>
+        <span class="hint" data-feed-count>{liveCount} live · {items.length} total</span>
+      </div>
+      <div class="feed-admin-list" data-feed-list>
+        {
+          items.length ? (
+            items.map((item) => (
+              <article
+                class:list={['feed-admin-item', editing?.id === item.id && 'is-editing']}
+                data-feed-item={item.id}
+                data-published={item.published ? '1' : '0'}
+              >
+                <div class="feed-admin-top">
+                  <span class:list={['badge', item.kind]}>
+                    {item.kind === 'image' ? 'Photo' : item.kind === 'video' ? 'Clip' : 'Note'}
+                  </span>
+                  {!item.published && <span class="badge draft">Hidden</span>}
+                  {editing?.id === item.id && <span class="badge start">Editing</span>}
+                  <time datetime={item.createdAt}>
+                    {formatDateShort(item.createdAt)} · {timeAgo(item.createdAt)}
+                  </time>
+                </div>
+                <div class="feed-admin-body">
+                  {item.body && <p>{item.body}</p>}
+                  {item.mediaUrl && (
+                    <div class="feed-admin-thumb">
+                      {item.kind === 'video' ? (
+                        <video src={item.mediaUrl} muted playsinline preload="metadata"></video>
+                      ) : (
+                        <img src={item.mediaUrl} alt={item.mediaAlt ?? ''} loading="lazy" />
+                      )}
+                    </div>
+                  )}
+                </div>
+                <div class="feed-admin-actions">
+                  <a class="admin-btn small" href={`/admin/signal?edit=${item.id}#signal-form`}>Edit</a>
+                  {item.published && (
+                    <a class="admin-btn small ghost" href={`/signal/#item-${item.id}`} target="_blank" rel="noopener">
+                      View ↗
+                    </a>
+                  )}
+                  <button
+                    class="admin-btn small danger push"
+                    type="button"
+                    data-delete-signal={item.id}
+                    data-published={item.published ? '1' : '0'}
+                  >
+                    Delete
+                  </button>
+                </div>
+              </article>
+            ))
+          ) : (
+            <p class="empty-note">Nothing on Signal yet. Post the first note on the left.</p>
+          )
+        }
+      </div>
+    </section>
+  </div>
+</AdminLayout>
+
+<script>
+  import { api, confirmAction, flash, toast } from '../../scripts/admin';
+
+  type MediaKind = 'image' | 'video';
+  type SignalMedia = {
+    url: string;
+    type: string;
+    width: number | null;
+    height: number | null;
+    kind: MediaKind;
+  };
+
+  const form = document.getElementById('signalForm') as HTMLFormElement;
+  const itemId = form.dataset.itemId || '';
+  const isEditing = Boolean(itemId);
+
+  const mediaFields = form.querySelector<HTMLElement>('[data-media-fields]')!;
+  const dropZone = form.querySelector<HTMLElement>('[data-drop-zone]')!;
+  const fileInput = form.querySelector<HTMLInputElement>('[data-signal-file]')!;
+  const mediaLabel = form.querySelector<HTMLElement>('[data-media-label]')!;
+  const mediaHelp = form.querySelector<HTMLElement>('[data-media-help]')!;
+  const mediaSelected = form.querySelector<HTMLElement>('[data-media-selected]')!;
+  const mediaPreview = form.querySelector<HTMLElement>('[data-media-preview]')!;
+  const mediaMeta = form.querySelector<HTMLElement>('[data-media-meta]')!;
+  const bodyInput = document.getElementById('signal-body') as HTMLTextAreaElement;
+  const bodyLabel = form.querySelector<HTMLElement>('[data-body-label]')!;
+  const altInput = document.getElementById('signal-alt') as HTMLInputElement;
+  const saveBtn = form.querySelector<HTMLButtonElement>('[data-signal-save]')!;
+  const hiddenUrl = form.querySelector<HTMLInputElement>('[data-media="url"]')!;
+  const hiddenType = form.querySelector<HTMLInputElement>('[data-media="type"]')!;
+  const hiddenWidth = form.querySelector<HTMLInputElement>('[data-media="width"]')!;
+  const hiddenHeight = form.querySelector<HTMLInputElement>('[data-media="height"]')!;
+  const list = document.querySelector<HTMLElement>('[data-feed-list]')!;
+  const countEl = document.querySelector<HTMLElement>('[data-feed-count]')!;
+  const counterEl = form.querySelector<HTMLElement>('[data-counter="signalBody"]')!;
+
+  let media: SignalMedia | null = hiddenUrl.value
+    ? {
+        url: hiddenUrl.value,
+        type: hiddenType.value || 'image/webp',
+        width: hiddenWidth.value ? Number(hiddenWidth.value) : null,
+        height: hiddenHeight.value ? Number(hiddenHeight.value) : null,
+        kind: hiddenType.value.startsWith('video/') ? 'video' : 'image',
+      }
+    : null;
+  let uploading = false;
+
+  function selectedKind(): 'note' | 'image' | 'video' {
+    const checked = form.querySelector<HTMLInputElement>('input[name="kind"]:checked');
+    const value = checked?.value;
+    return value === 'image' || value === 'video' ? value : 'note';
+  }
+
+  function fmtBytes(bytes: number): string {
+    if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  }
+
+  function syncHidden() {
+    hiddenUrl.value = media?.url ?? '';
+    hiddenType.value = media?.type ?? '';
+    hiddenWidth.value = media?.width ? String(media.width) : '';
+    hiddenHeight.value = media?.height ? String(media.height) : '';
+  }
+
+  function renderMedia() {
+    syncHidden();
+    if (!media) {
+      mediaSelected.hidden = true;
+      mediaPreview.textContent = '';
+      mediaMeta.textContent = '';
+      return;
+    }
+    mediaSelected.hidden = false;
+    mediaPreview.textContent = '';
+    if (media.kind === 'video') {
+      const video = document.createElement('video');
+      video.src = media.url;
+      video.controls = true;
+      video.muted = true;
+      video.playsInline = true;
+      video.preload = 'metadata';
+      mediaPreview.appendChild(video);
+    } else {
+      const img = document.createElement('img');
+      img.src = media.url;
+      img.alt = altInput.value.trim();
+      mediaPreview.appendChild(img);
+    }
+    const dims = media.width && media.height ? `${media.width}×${media.height} · ` : '';
+    mediaMeta.textContent = `${media.kind === 'video' ? 'Clip' : 'Photo'} · ${dims}${media.type}`;
+  }
+
+  function syncKind() {
+    const kind = selectedKind();
+    mediaFields.hidden = kind === 'note';
+    if (kind === 'image') {
+      mediaLabel.textContent = 'Add a photo';
+      mediaHelp.textContent =
+        'Drop an image here, or click to choose. JPG, PNG, WebP, GIF or AVIF up to 15 MB. Saved to the media library as WebP.';
+      fileInput.accept = 'image/jpeg,image/png,image/webp,image/gif,image/avif';
+      bodyLabel.textContent = 'Caption';
+      bodyInput.placeholder = 'Optional caption for the photo.';
+    } else if (kind === 'video') {
+      mediaLabel.textContent = 'Add a video clip';
+      mediaHelp.textContent = 'Drop a clip here, or click to choose. MP4 or WebM up to 150 MB. It plays with controls on the site.';
+      fileInput.accept = 'video/mp4,video/webm,.mp4,.m4v,.webm';
+      bodyLabel.textContent = 'Caption';
+      bodyInput.placeholder = 'Optional caption for the clip.';
+    } else {
+      bodyLabel.textContent = 'Note';
+      bodyInput.placeholder = 'What happened, what you noticed, what changed. A few lines is plenty.';
+    }
+    // If the picked media no longer matches the chosen type, keep it visible
+    // so the user can see what will be posted, and let the server validate.
+    renderMedia();
+  }
+
+  form.querySelectorAll<HTMLInputElement>('input[name="kind"]').forEach((radio) => {
+    radio.addEventListener('change', syncKind);
+  });
+
+  async function uploadFile(file: File) {
+    if (uploading) return;
+    const kind = selectedKind();
+    if (kind === 'note') {
+      toast('Choose Photo or Clip first.', 'error');
+      return;
+    }
+    const wantVideo = kind === 'video';
+    const looksVideo = file.type.startsWith('video/') || /\.(mp4|m4v|webm)$/i.test(file.name);
+    const looksImage = file.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|avif)$/i.test(file.name);
+    if (wantVideo && !looksVideo) {
+      toast('That file is not a video. Pick an MP4 or WebM clip, or switch the type to Photo.', 'error');
+      return;
+    }
+    if (!wantVideo && !looksImage) {
+      toast('That file is not an image. Pick a JPG, PNG, WebP, GIF or AVIF, or switch the type to Clip.', 'error');
+      return;
+    }
+    const limit = wantVideo ? 150 * 1024 * 1024 : 15 * 1024 * 1024;
+    if (file.size > limit) {
+      toast(`That file is ${fmtBytes(file.size)}. The limit for ${wantVideo ? 'clips' : 'photos'} is ${wantVideo ? '150' : '15'} MB.`, 'error');
+      return;
+    }
+
+    uploading = true;
+    dropZone.classList.add('is-busy');
+    const label = mediaLabel.textContent;
+    mediaLabel.textContent = `Uploading ${file.name.length > 28 ? `${file.name.slice(0, 25)}…` : file.name}…`;
+    try {
+      const data = new FormData();
+      data.append('file', file);
+      const result = await api<{
+        media: { url: string; mime: string; width: number | null; height: number | null; kind: MediaKind };
+      }>('/api/admin/upload', { method: 'POST', body: data });
+      if (result.media.kind !== kind) {
+        toast(`Uploaded as a ${result.media.kind}, but the post type is ${kind === 'image' ? 'Photo' : 'Clip'}. Switch the type to match.`, 'error');
+      }
+      media = {
+        url: result.media.url,
+        type: result.media.mime,
+        width: result.media.width,
+        height: result.media.height,
+        kind: result.media.kind,
+      };
+      renderMedia();
+      toast('Uploaded and added to the media library.', 'ok');
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'Upload failed.', 'error');
+    } finally {
+      uploading = false;
+      dropZone.classList.remove('is-busy');
+      mediaLabel.textContent = label;
+      fileInput.value = '';
+    }
+  }
+
+  dropZone.addEventListener('click', () => {
+    if (!uploading) fileInput.click();
+  });
+  dropZone.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      if (!uploading) fileInput.click();
+    }
+  });
+  fileInput.addEventListener('change', () => {
+    const file = fileInput.files?.[0];
+    if (file) uploadFile(file);
+  });
+  dropZone.addEventListener('dragover', (event) => {
+    event.preventDefault();
+    dropZone.classList.add('is-drag');
+  });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('is-drag'));
+  dropZone.addEventListener('drop', (event) => {
+    event.preventDefault();
+    dropZone.classList.remove('is-drag');
+    const file = event.dataTransfer?.files?.[0];
+    if (file) uploadFile(file);
+  });
+
+  // Body counter
+  function updateCounter() {
+    const max = Number(counterEl.dataset.max || 1500);
+    const len = bodyInput.value.length;
+    counterEl.textContent = `${len} / ${max}`;
+    counterEl.classList.toggle('is-over', len > max);
+  }
+  bodyInput.addEventListener('input', updateCounter);
+
+  // Submit
+  function setBusy(busy: boolean) {
+    saveBtn.disabled = busy;
+    saveBtn.textContent = busy ? (isEditing ? 'Saving…' : 'Posting…') : isEditing ? 'Save changes' : 'Post to Signal';
+  }
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (uploading) {
+      toast('Wait for the upload to finish first.', 'error');
+      return;
+    }
+    const kind = selectedKind();
+    const body = bodyInput.value.trim();
+    if (kind === 'note' && body.length < 2) {
+      toast('Write something before posting.', 'error');
+      bodyInput.focus();
+      return;
+    }
+    if (kind !== 'note' && !media?.url) {
+      toast(kind === 'video' ? 'Upload a video clip first.' : 'Upload a photo first.', 'error');
+      return;
+    }
+
+    const payload = {
+      kind,
+      body,
+      mediaUrl: kind === 'note' ? null : media?.url ?? null,
+      mediaType: kind === 'note' ? null : media?.type ?? null,
+      mediaWidth: kind === 'note' ? null : media?.width ?? null,
+      mediaHeight: kind === 'note' ? null : media?.height ?? null,
+      mediaAlt: altInput.value.trim(),
+      linkUrl: (form.querySelector<HTMLInputElement>('[data-field="linkUrl"]')!).value.trim(),
+      linkLabel: (form.querySelector<HTMLInputElement>('[data-field="linkLabel"]')!).value.trim(),
+      crosspostUrl: (form.querySelector<HTMLInputElement>('[data-field="crosspostUrl"]')!).value.trim(),
+      crosspostLabel: (form.querySelector<HTMLInputElement>('[data-field="crosspostLabel"]')!).value.trim(),
+      published: (form.querySelector<HTMLInputElement>('[data-field="published"]')!).checked,
+      createdAt: (form.querySelector<HTMLInputElement>('[data-field="createdAt"]')!).value,
+    };
+
+    setBusy(true);
+    try {
+      if (isEditing) {
+        await api(`/api/admin/signal/${itemId}`, { method: 'PUT', json: payload });
+        flash(payload.published ? 'Signal post updated.' : 'Signal post saved as hidden.', 'ok');
+      } else {
+        await api('/api/admin/signal', { json: payload });
+        flash(payload.published ? 'Posted to Signal — it is live.' : 'Signal post saved as hidden.', 'ok');
+      }
+      location.href = '/admin/signal';
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'Could not save that post.', 'error');
+      setBusy(false);
+    }
+  });
+
+  // Delete (delegated so it also works for items that remain after a prior delete)
+  function refreshCount() {
+    const remaining = Array.from(list.querySelectorAll<HTMLElement>('[data-feed-item]'));
+    const live = remaining.filter((el) => el.dataset.published === '1').length;
+    countEl.textContent = `${live} live · ${remaining.length} total`;
+    if (remaining.length === 0) {
+      const note = document.createElement('p');
+      note.className = 'empty-note';
+      note.textContent = 'Nothing on Signal yet. Post the first note on the left.';
+      list.appendChild(note);
+    }
+  }
+
+  list.addEventListener('click', async (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-delete-signal]');
+    if (!button) return;
+    const id = button.dataset.deleteSignal;
+    if (!id) return;
+    if (!confirmAction('Delete this Signal post? The media file stays in the library. This cannot be undone.')) return;
+    button.disabled = true;
+    const original = button.textContent;
+    button.textContent = 'Deleting…';
+    try {
+      await api(`/api/admin/signal/${id}`, { method: 'DELETE' });
+      if (isEditing && itemId === id) {
+        flash('Signal post deleted.', 'ok');
+        location.href = '/admin/signal';
+        return;
+      }
+      button.closest('[data-feed-item]')?.remove();
+      refreshCount();
+      toast('Signal post deleted.', 'ok');
+    } catch (error) {
+      button.disabled = false;
+      button.textContent = original;
+      toast(error instanceof Error ? error.message : 'Could not delete that post.', 'error');
+    }
+  });
+
+  // Init
+  syncKind();
+  updateCounter();
+</script>

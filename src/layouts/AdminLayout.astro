@@ -1,0 +1,73 @@
+---
+import { unreadMessageCount } from '../lib/server/messages';
+import '../styles/admin.css';
+
+type AdminSection = 'dashboard' | 'posts' | 'signal' | 'media' | 'inbox' | 'now';
+
+interface Props {
+  title: string;
+  active: AdminSection;
+}
+
+const { title, active } = Astro.props;
+const unread = unreadMessageCount();
+
+const nav: { id: AdminSection; label: string; href: string }[] = [
+  { id: 'dashboard', label: 'Dashboard', href: '/admin' },
+  { id: 'posts', label: 'Posts', href: '/admin/posts' },
+  { id: 'signal', label: 'Signal', href: '/admin/signal' },
+  { id: 'media', label: 'Media', href: '/admin/media' },
+  { id: 'inbox', label: 'Inbox', href: '/admin/inbox' },
+  { id: 'now', label: 'Now', href: '/admin/now' },
+];
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{title} · Admin — Uzoukwu Michael</title>
+    <meta name="robots" content="noindex, nofollow, noarchive" />
+    <meta name="theme-color" content="#181510" />
+    <meta name="color-scheme" content="light" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  </head>
+  <body class="admin-body">
+    <a class="skip-link admin-skip" href="#admin-main">Skip to content</a>
+    <div class="admin-shell">
+      <aside class="admin-side">
+        <a class="admin-brand" href="/admin" aria-label="Admin dashboard">
+          UM<span>.</span><small>Admin</small>
+        </a>
+
+        <nav class="admin-nav" aria-label="Admin sections">
+          <div class="admin-nav-label">Workspace</div>
+          {
+            nav.map((item) => (
+              <a href={item.href} aria-current={active === item.id ? 'page' : undefined}>
+                {item.label}
+                {item.id === 'inbox' && unread > 0 && <span class="admin-count" aria-label={`${unread} unread`}>{unread}</span>}
+              </a>
+            ))
+          }
+        </nav>
+
+        <div class="admin-side-foot">
+          <a class="admin-side-link" href="/" target="_blank" rel="noopener">View site ↗</a>
+          <button class="admin-side-link" type="button" data-admin-logout>Sign out</button>
+        </div>
+      </aside>
+
+      <main class="admin-main" id="admin-main">
+        <slot />
+      </main>
+    </div>
+
+    <script>
+      import { consumeFlash, initLogout } from '../scripts/admin';
+      initLogout();
+      consumeFlash();
+    </script>
+  </body>
+</html>

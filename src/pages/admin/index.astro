@@ -1,0 +1,224 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { listPosts } from '../../lib/server/posts';
+import { listFeed } from '../../lib/server/feed';
+import { listMedia } from '../../lib/server/media';
+import { listMessages, unreadMessageCount } from '../../lib/server/messages';
+import { getAiProvider } from '../../lib/server/ai';
+import { hasEnv } from '../../lib/server/env';
+import { getNow, plainInline } from '../../lib/server/settings';
+import { formatMonthYear, timeAgo } from '../../lib/format';
+import { stripMarkdown, truncate } from '../../lib/server/markdown';
+
+const posts = listPosts();
+const published = posts.filter((post) => post.status === 'published');
+const drafts = posts.filter((post) => post.status === 'draft');
+const feedAll = listFeed({ includeHidden: true, limit: 200 });
+const feedLive = feedAll.filter((item) => item.published);
+const media = listMedia();
+const messages = listMessages();
+const unread = unreadMessageCount();
+
+const provider = getAiProvider();
+const emailOn = hasEnv('RESEND_API_KEY') && hasEnv('CONTACT_TO') && hasEnv('CONTACT_FROM');
+const now = getNow();
+const nowHeading = plainInline(now.heading);
+
+const recentPosts = posts.slice(0, 5);
+const recentMessages = messages.slice(0, 4);
+
+const statuses = [
+  provider
+    ? {
+        tone: 'on',
+        title: `${provider.label} connected`,
+        detail: `Model ${provider.model}. Falls back to the scripted site index if the provider fails or is slow.`,
+      }
+    : {
+        tone: 'warn',
+        title: 'Scripted site index only',
+        detail: 'No GROQ_API_KEY or GEMINI_API_KEY is set. The assistant still answers from the built-in site index.',
+      },
+  emailOn
+    ? {
+        tone: 'on',
+        title: 'Email notifications on',
+        detail: 'New contact messages are saved here and emailed through Resend.',
+      }
+    : {
+        tone: 'warn',
+        title: 'Inbox only (no email copies)',
+        detail: 'Messages are saved and shown in Inbox. Set RESEND_API_KEY, CONTACT_TO and CONTACT_FROM in .env to also get email copies.',
+      },
+  {
+    tone: 'on',
+    title: 'Admin sign-in protected',
+    detail: 'Single admin password, signed HttpOnly cookie for 7 days, rate-limited login.',
+  },
+  {
+    tone: 'on',
+    title: 'SQLite + local disk storage',
+    detail: `${media.length} media ${media.length === 1 ? 'file' : 'files'}, ${feedAll.length} Signal ${feedAll.length === 1 ? 'item' : 'items'}, ${posts.length} posts in ./data.`,
+  },
+];
+---
+
+<AdminLayout title="Dashboard" active="dashboard">
+  <header class="admin-head">
+    <div>
+      <div class="admin-kicker">Overview</div>
+      <h1>Good to see you.</h1>
+      <p class="admin-sub">
+        Everything that runs the public site: essays, Signal, media, the contact inbox and the Now
+        section. Changes go live the moment you save.
+      </p>
+    </div>
+    <div class="admin-actions">
+      <a class="admin-btn" href="/" target="_blank" rel="noopener">Open the site ↗</a>
+      <a class="admin-btn primary" href="/admin/posts/new">New post</a>
+    </div>
+  </header>
+
+  <div class="stat-grid">
+    <a class="stat-card" href="/admin/posts">
+      <span class="n">{published.length}</span>
+      <span class="l">Published posts</span>
+    </a>
+    <a class="stat-card" href="/admin/posts">
+      <span class="n">{drafts.length}</span>
+      <span class="l">Drafts</span>
+    </a>
+    <a class="stat-card" href="/admin/signal">
+      <span class="n">{feedLive.length}</span>
+      <span class="l">Signal live{feedAll.length > feedLive.length ? ` · ${feedAll.length - feedLive.length} hidden` : ''}</span>
+    </a>
+    <a class="stat-card" href="/admin/media">
+      <span class="n">{media.length}</span>
+      <span class="l">Media files</span>
+    </a>
+    <a class:list={['stat-card', unread > 0 && 'accent']} href="/admin/inbox">
+      <span class="n">{unread}</span>
+      <span class="l">Unread messages</span>
+    </a>
+  </div>
+
+  <div class="dash-grid">
+    <div class="dash-stack">
+      <section class="admin-card flush" aria-labelledby="dash-posts">
+        <div class="admin-card-head" style="padding:18px 20px 0;margin-bottom:8px;">
+          <h2 id="dash-posts">Recent posts</h2>
+          <a class="admin-btn small ghost" href="/admin/posts">All posts →</a>
+        </div>
+        {
+          recentPosts.length ? (
+            <div class="admin-table-wrap">
+              <table class="admin-table">
+                <tbody>
+                  {recentPosts.map((post) => (
+                    <tr>
+                      <td>
+                        <a class="t-title" href={`/admin/posts/${post.id}`}>{post.title}</a>
+                        <span class="t-sub">
+                          {post.status === 'published'
+                            ? `Published ${formatMonthYear(post.publishedAt ?? post.createdAt)}`
+                            : `Draft · updated ${timeAgo(post.updatedAt)}`}
+                          {' · '}/writing/{post.slug}/
+                        </span>
+                      </td>
+                      <td>
+                        <span class:list={['badge', post.status === 'published' ? 'published' : 'draft']}>
+                          {post.status === 'published' ? 'Live' : 'Draft'}
+                        </span>
+                      </td>
+                      <td>
+                        <a class="admin-btn small" href={`/admin/posts/${post.id}`}>Edit</a>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p class="empty-note">No posts yet. <a href="/admin/posts/new">Write the first one.</a></p>
+          )
+        }
+      </section>
+
+      <section class="admin-card flush" aria-labelledby="dash-messages">
+        <div class="admin-card-head" style="padding:18px 20px 0;margin-bottom:8px;">
+          <h2 id="dash-messages">Latest messages</h2>
+          <a class="admin-btn small ghost" href="/admin/inbox">Open inbox →</a>
+        </div>
+        {
+          recentMessages.length ? (
+            <div class="dash-rows" style="padding:0 20px 8px;">
+              {recentMessages.map((message) => (
+                <a class="dash-row" href="/admin/inbox">
+                  <span>
+                    <span class="dash-title">
+                      {message.name} — {message.topic}
+                    </span>
+                    <span class="dash-meta">{truncate(stripMarkdown(message.body), 120)}</span>
+                  </span>
+                  <span class="dash-side">
+                    <span class:list={['badge', message.read ? '' : 'unread']}>{message.read ? timeAgo(message.createdAt) : 'Unread'}</span>
+                  </span>
+                </a>
+              ))}
+            </div>
+          ) : (
+            <p class="empty-note">No messages yet. The contact form on the home page delivers here.</p>
+          )
+        }
+      </section>
+    </div>
+
+    <div class="dash-stack">
+      <section class="admin-card" aria-labelledby="dash-status">
+        <div class="admin-card-head">
+          <h2 id="dash-status">System status</h2>
+          <span class="hint">Server</span>
+        </div>
+        <div class="status-list">
+          {
+            statuses.map((status) => (
+              <div class="status-row">
+                <span class:list={['status-dot', status.tone]} aria-hidden="true" />
+                <span>
+                  <b>{status.title}</b>
+                  <span>{status.detail}</span>
+                </span>
+              </div>
+            ))
+          }
+        </div>
+      </section>
+
+      <section class="admin-card" aria-labelledby="dash-quick">
+        <div class="admin-card-head">
+          <h2 id="dash-quick">Quick actions</h2>
+        </div>
+        <div class="quick-grid">
+          <a class="admin-btn" href="/admin/posts/new">✎ New post</a>
+          <a class="admin-btn" href="/admin/signal">◉ Post to Signal</a>
+          <a class="admin-btn" href="/admin/media">▣ Upload media</a>
+          <a class="admin-btn" href="/admin/now">✎ Edit Now</a>
+          <a class="admin-btn" href="/admin/inbox">✉ Inbox{unread > 0 ? ` (${unread})` : ''}</a>
+          <a class="admin-btn" href="/admin/posts">☰ Manage posts</a>
+        </div>
+      </section>
+
+      <section class="admin-card" aria-labelledby="dash-now">
+        <div class="admin-card-head">
+          <h2 id="dash-now">Now section</h2>
+          <a class="admin-btn small ghost" href="/admin/now">Edit →</a>
+        </div>
+        <p style="font: 600 9.5px/1.4 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-bottom: 7px;">
+          {now.kicker}
+        </p>
+        <p style="font-weight: 650; font-size: 16px; line-height: 1.3; letter-spacing: -0.02em; margin-bottom: 7px;">{nowHeading}</p>
+        <p style="font-size: 13.5px; line-height: 1.55; color: var(--muted);">{truncate(now.paragraph, 170)}</p>
+      </section>
+    </div>
+  </div>
+</AdminLayout>

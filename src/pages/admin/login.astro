@@ -1,0 +1,96 @@
+---
+import '../../styles/admin.css';
+import { adminConfigured } from '../../lib/server/auth';
+
+const nextRaw = Astro.url.searchParams.get('next') || '';
+const next = nextRaw.startsWith('/admin') && !nextRaw.startsWith('//') && !nextRaw.startsWith('/admin/login') ? nextRaw : '/admin';
+const configured = adminConfigured();
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Admin sign in — Uzoukwu Michael</title>
+    <meta name="robots" content="noindex, nofollow, noarchive" />
+    <meta name="theme-color" content="#181510" />
+    <meta name="color-scheme" content="light" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  </head>
+  <body class="admin-body admin-login-body" data-next={next}>
+    <main class="login-card">
+      <a class="login-brand" href="/" aria-label="Uzoukwu Michael — home">UM<span>.</span><small>Admin</small></a>
+      <h1>Sign in to <em>the desk.</em></h1>
+      <p>Write and publish essays, post to Signal, upload pictures and video, and read the contact inbox.</p>
+
+      {
+        !configured && (
+          <p class="login-error" role="alert">
+            Admin sign-in is not configured yet. Set <code>ADMIN_PASSWORD</code> (8+ characters) in <code>.env</code> and restart the server.
+          </p>
+        )
+      }
+
+      <form class="login-form" id="loginForm" novalidate>
+        <div class="field">
+          <label for="password">Password</label>
+          <input type="text" name="username" value="admin" autocomplete="username" hidden />
+          <input
+            id="password"
+            name="password"
+            type="password"
+            autocomplete="current-password"
+            required
+            autofocus
+            placeholder="Your admin password"
+          />
+        </div>
+        <p class="login-error" id="loginError" role="alert" aria-live="assertive"></p>
+        <button class="admin-btn primary" type="submit" id="loginBtn">
+          <span id="loginLabel">Sign in</span>
+        </button>
+      </form>
+
+      <div class="login-foot">
+        <a href="/">← Back to the site</a>
+        <span>Private area · not indexed</span>
+      </div>
+    </main>
+
+    <script>
+      import { api } from '../../scripts/admin';
+
+      const next = document.body.dataset.next || '/admin';
+      const form = document.getElementById('loginForm') as HTMLFormElement;
+      const input = document.getElementById('password') as HTMLInputElement;
+      const errorEl = document.getElementById('loginError') as HTMLElement;
+      const btn = document.getElementById('loginBtn') as HTMLButtonElement;
+      const label = document.getElementById('loginLabel') as HTMLElement;
+
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const password = input.value;
+        if (!password) {
+          errorEl.textContent = 'Enter your admin password.';
+          input.focus();
+          return;
+        }
+        errorEl.textContent = '';
+        btn.disabled = true;
+        label.textContent = 'Signing in…';
+        try {
+          await api('/api/admin/login', { json: { password }, authRedirect: false });
+          label.textContent = 'Signed in';
+          location.href = next;
+        } catch (error) {
+          errorEl.textContent = error instanceof Error ? error.message : 'Could not sign in.';
+          btn.disabled = false;
+          label.textContent = 'Sign in';
+          input.select();
+          input.focus();
+        }
+      });
+    </script>
+  </body>
+</html>

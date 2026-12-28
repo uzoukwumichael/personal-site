@@ -1,0 +1,201 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { listMessages } from '../../lib/server/messages';
+import { formatFullDate, timeAgo } from '../../lib/format';
+
+const messages = listMessages();
+const unread = messages.filter((message) => !message.read).length;
+---
+
+<AdminLayout title="Inbox" active="inbox">
+  <header class="admin-head">
+    <div>
+      <div class="admin-kicker">Contact</div>
+      <h1>Inbox</h1>
+      <p class="admin-sub">
+        Messages sent through the contact form on the home page. Reply by email straight from here;
+        replying from your own mail app keeps the thread with you.
+      </p>
+    </div>
+    <div class="admin-actions">
+      <button class="admin-btn" type="button" data-mark-all disabled={unread === 0}>Mark all read</button>
+    </div>
+  </header>
+
+  <div class="inbox-toolbar" hidden={messages.length === 0} data-inbox-toolbar>
+    <span class="inbox-count" data-inbox-count>{messages.length} {messages.length === 1 ? 'message' : 'messages'} · {unread} unread</span>
+    <div class="field" style="flex-direction: row; align-items: center; gap: 8px;">
+      <label for="inbox-filter" style="font: 600 9.5px/1.3 var(--mono); letter-spacing: 0.11em; text-transform: uppercase; color: var(--muted);">Show</label>
+      <select id="inbox-filter" data-inbox-filter style="width: auto; min-width: 130px; padding: 8px 34px 8px 10px; font-size: 13px;">
+        <option value="all">All messages</option>
+        <option value="unread">Unread only</option>
+        <option value="read">Read only</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="msg-list" data-msg-list hidden={messages.length === 0}>
+    {
+      messages.map((message) => (
+        <article
+          class:list={['msg-card', !message.read && 'is-unread']}
+          data-msg-card
+          data-msg-id={message.id}
+          data-read={message.read ? 'true' : 'false'}
+        >
+          <div class="msg-head">
+            <span class="msg-from">{message.name}</span>
+            <a class="msg-email" href={`mailto:${message.email}`}>{message.email}</a>
+            <span class="badge">{message.topic}</span>
+            <span class="badge unread" data-unread-badge hidden={message.read}>Unread</span>
+            <time class="msg-time" datetime={message.createdAt} title={formatFullDate(message.createdAt)}>
+              {timeAgo(message.createdAt)} · {formatFullDate(message.createdAt)}
+            </time>
+          </div>
+          <p class="msg-body">{message.body}</p>
+          <div class="msg-actions">
+            <a
+              class="admin-btn small blue"
+              href={`mailto:${message.email}?subject=${encodeURIComponent(`Re: ${message.topic}`)}`}
+            >
+              Reply by email
+            </a>
+            <button class="admin-btn small" type="button" data-toggle-read>
+              {message.read ? 'Mark unread' : 'Mark read'}
+            </button>
+            <button class="admin-btn small danger push" type="button" data-delete-msg>
+              Delete
+            </button>
+          </div>
+        </article>
+      ))
+    }
+  </div>
+
+  <p class="empty-note" data-inbox-filter-empty hidden>No messages match that filter.</p>
+
+  <div class="admin-empty" data-inbox-empty hidden={messages.length > 0}>
+    <h1>No messages yet</h1>
+    <p>
+      When someone sends the contact form on the home page, their message lands here — marked unread
+      until you open it.
+    </p>
+    <a class="admin-btn" href="/#contact" target="_blank" rel="noopener">Open the contact form ↗</a>
+  </div>
+</AdminLayout>
+
+<script>
+  import { api, confirmAction, toast } from '../../scripts/admin';
+
+  const list = document.querySelector<HTMLElement>('[data-msg-list]')!;
+  const toolbar = document.querySelector<HTMLElement>('[data-inbox-toolbar]')!;
+  const countEl = document.querySelector<HTMLElement>('[data-inbox-count]')!;
+  const filterSelect = document.querySelector<HTMLSelectElement>('[data-inbox-filter]')!;
+  const markAllBtn = document.querySelector<HTMLButtonElement>('[data-mark-all]')!;
+  const emptyEl = document.querySelector<HTMLElement>('[data-inbox-empty]')!;
+  const filterEmptyEl = document.querySelector<HTMLElement>('[data-inbox-filter-empty]')!;
+
+  function cards(): HTMLElement[] {
+    return Array.from(list.querySelectorAll<HTMLElement>('[data-msg-card]'));
+  }
+
+  function setCardRead(card: HTMLElement, read: boolean) {
+    card.dataset.read = read ? 'true' : 'false';
+    card.classList.toggle('is-unread', !read);
+    const badge = card.querySelector<HTMLElement>('[data-unread-badge]');
+    if (badge) badge.hidden = read;
+    const toggle = card.querySelector<HTMLButtonElement>('[data-toggle-read]');
+    if (toggle) toggle.textContent = read ? 'Mark unread' : 'Mark read';
+  }
+
+  function applyFilter() {
+    const all = cards();
+    const total = all.length;
+    const unread = all.filter((card) => card.dataset.read !== 'true').length;
+    const mode = filterSelect.value;
+
+    let visible = 0;
+    for (const card of all) {
+      const isRead = card.dataset.read === 'true';
+      const show = mode === 'all' || (mode === 'unread' && !isRead) || (mode === 'read' && isRead);
+      card.hidden = !show;
+      if (show) visible += 1;
+    }
+
+    const hasAny = total > 0;
+    list.hidden = !hasAny;
+    toolbar.hidden = !hasAny;
+    emptyEl.hidden = hasAny;
+    filterEmptyEl.hidden = !hasAny || visible > 0 || mode === 'all';
+    countEl.textContent = `${total} ${total === 1 ? 'message' : 'messages'} · ${unread} unread`;
+    markAllBtn.disabled = unread === 0;
+  }
+
+  filterSelect.addEventListener('change', applyFilter);
+
+  markAllBtn.addEventListener('click', async () => {
+    markAllBtn.disabled = true;
+    const label = markAllBtn.textContent;
+    markAllBtn.textContent = 'Marking…';
+    try {
+      const result = await api<{ changed: number }>('/api/admin/messages/read-all', { method: 'POST' });
+      for (const card of cards()) setCardRead(card, true);
+      applyFilter();
+      toast(
+        result.changed > 0
+          ? `Marked ${result.changed} ${result.changed === 1 ? 'message' : 'messages'} read.`
+          : 'Everything was already read.',
+        'ok',
+      );
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'Could not mark messages read.', 'error');
+    } finally {
+      markAllBtn.textContent = label;
+      applyFilter();
+    }
+  });
+
+  list.addEventListener('click', async (event) => {
+    const target = event.target as HTMLElement;
+    const card = target.closest<HTMLElement>('[data-msg-card]');
+    if (!card) return;
+    const id = card.dataset.msgId;
+    if (!id) return;
+
+    const toggle = target.closest<HTMLButtonElement>('[data-toggle-read]');
+    if (toggle) {
+      const next = card.dataset.read !== 'true';
+      toggle.disabled = true;
+      try {
+        await api(`/api/admin/messages/${id}`, { method: 'PATCH', json: { read: next } });
+        setCardRead(card, next);
+        applyFilter();
+        toast(next ? 'Marked read.' : 'Marked unread.', 'ok');
+      } catch (error) {
+        toast(error instanceof Error ? error.message : 'Could not update that message.', 'error');
+      } finally {
+        toggle.disabled = false;
+      }
+      return;
+    }
+
+    const del = target.closest<HTMLButtonElement>('[data-delete-msg]');
+    if (del) {
+      const from = card.querySelector('.msg-from')?.textContent || 'this sender';
+      if (!confirmAction(`Delete the message from ${from}? This cannot be undone.`)) return;
+      del.disabled = true;
+      const label = del.textContent;
+      del.textContent = 'Deleting…';
+      try {
+        await api(`/api/admin/messages/${id}`, { method: 'DELETE' });
+        card.remove();
+        applyFilter();
+        toast('Message deleted.', 'ok');
+      } catch (error) {
+        del.disabled = false;
+        del.textContent = label;
+        toast(error instanceof Error ? error.message : 'Could not delete that message.', 'error');
+      }
+    }
+  });
+</script>

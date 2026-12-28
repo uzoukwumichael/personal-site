@@ -1,0 +1,170 @@
+---
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { listPosts } from '../../../lib/server/posts';
+import { formatFullDate, timeAgo } from '../../../lib/format';
+
+const posts = listPosts();
+const published = posts.filter((post) => post.status === 'published').length;
+const drafts = posts.length - published;
+---
+
+<AdminLayout title="Posts" active="posts">
+  <header class="admin-head">
+    <div>
+      <div class="admin-kicker">Writing</div>
+      <h1>Posts</h1>
+      <p class="admin-sub">
+        {posts.length} {posts.length === 1 ? 'post' : 'posts'} · {published} live · {drafts} {drafts === 1 ? 'draft' : 'drafts'}.
+        Drafts stay private until you switch them to published.
+      </p>
+    </div>
+    <div class="admin-actions">
+      <a class="admin-btn" href="/writing/" target="_blank" rel="noopener">Notebook ↗</a>
+      <a class="admin-btn primary" href="/admin/posts/new">New post</a>
+    </div>
+  </header>
+
+  {
+    posts.length ? (
+      <section class="admin-card flush" aria-label="All posts">
+        <div class="table-filter" style="padding: 16px 16px 0;">
+          <input
+            type="search"
+            placeholder="Filter by title, slug, kicker or tag…"
+            aria-label="Filter posts"
+            data-post-filter
+          />
+          <span class="badge" data-post-count>
+            {posts.length} {posts.length === 1 ? 'post' : 'posts'}
+          </span>
+        </div>
+        <div class="admin-table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th scope="col">Title</th>
+                <th scope="col">Status</th>
+                <th scope="col">Date</th>
+                <th scope="col"><span class="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {posts.map((post) => {
+                const dateValue = post.publishedAt ?? post.createdAt;
+                const haystack = [post.title, post.slug, post.kicker, post.tags.join(' '), post.standfirst]
+                  .join(' ')
+                  .toLowerCase();
+                return (
+                  <tr data-post-row data-post-id={post.id} data-search={haystack}>
+                    <td>
+                      <a class="t-title" href={`/admin/posts/${post.id}`}>{post.title}</a>
+                      <span class="t-sub">
+                        /writing/{post.slug}/{post.kicker ? ` · ${post.kicker}` : ''}
+                      </span>
+                    </td>
+                    <td>
+                      <span class:list={['badge', post.status === 'published' ? 'published' : 'draft']}>
+                        {post.status === 'published' ? 'Live' : 'Draft'}
+                      </span>
+                      {post.startHere && <span class="badge start" style="margin-left: 4px;">Start here</span>}
+                    </td>
+                    <td>
+                      <span class="t-sub" style="color: var(--ink);">{formatFullDate(dateValue)}</span>
+                      <span class="t-sub">Updated {timeAgo(post.updatedAt)}</span>
+                    </td>
+                    <td>
+                      <div class="t-actions">
+                        {post.status === 'published' && (
+                          <a
+                            class="admin-btn small ghost"
+                            href={`/writing/${post.slug}/`}
+                            target="_blank"
+                            rel="noopener"
+                          >
+                            View ↗
+                          </a>
+                        )}
+                        <a class="admin-btn small" href={`/admin/posts/${post.id}`}>Edit</a>
+                        <button
+                          class="admin-btn small danger"
+                          type="button"
+                          data-delete-post={post.id}
+                          data-title={post.title}
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <p class="empty-note" data-post-empty hidden>No posts match that filter.</p>
+      </section>
+    ) : (
+      <div class="admin-empty">
+        <h1>No posts yet</h1>
+        <p>Write the first essay or field note. You can save it as a draft and publish when it is ready.</p>
+        <a class="admin-btn primary" href="/admin/posts/new">Write the first post</a>
+      </div>
+    )
+  }
+</AdminLayout>
+
+<script>
+  import { api, confirmAction, flash, toast } from '../../../scripts/admin';
+
+  const filter = document.querySelector<HTMLInputElement>('[data-post-filter]');
+  const rows = Array.from(document.querySelectorAll<HTMLTableRowElement>('[data-post-row]'));
+  const countEl = document.querySelector<HTMLElement>('[data-post-count]');
+  const emptyEl = document.querySelector<HTMLElement>('[data-post-empty]');
+
+  function updateCount() {
+    const visible = rows.filter((row) => !row.hidden && row.isConnected).length;
+    if (countEl) countEl.textContent = `${visible} ${visible === 1 ? 'post' : 'posts'}`;
+    if (emptyEl) emptyEl.hidden = visible > 0;
+  }
+
+  filter?.addEventListener('input', () => {
+    const query = filter.value.trim().toLowerCase();
+    for (const row of rows) {
+      row.hidden = Boolean(query) && !(row.dataset.search || '').includes(query);
+    }
+    updateCount();
+  });
+
+  // Event delegation so rows removed after delete are handled cleanly.
+  document.addEventListener('click', async (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-delete-post]');
+    if (!button) return;
+    const id = button.dataset.deletePost;
+    const title = button.dataset.title || 'this post';
+    if (!id) return;
+    if (!confirmAction(`Delete “${title}”? This cannot be undone. Media files stay in the library.`)) return;
+
+    button.disabled = true;
+    const original = button.textContent;
+    button.textContent = 'Deleting…';
+    try {
+      await api(`/api/admin/posts/${id}`, { method: 'DELETE' });
+      const row = button.closest<HTMLTableRowElement>('[data-post-row]');
+      if (row) {
+        row.remove();
+        const index = rows.indexOf(row);
+        if (index !== -1) rows.splice(index, 1);
+      }
+      updateCount();
+      toast('Post deleted.', 'ok');
+      if (rows.length === 0) {
+        flash('Post deleted.', 'ok');
+        location.reload();
+      }
+    } catch (error) {
+      button.disabled = false;
+      button.textContent = original;
+      toast(error instanceof Error ? error.message : 'Could not delete that post.', 'error');
+    }
+  });
+</script>
