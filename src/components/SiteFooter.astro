@@ -75,6 +75,9 @@ void onHome;
           <a href={site.linkedin} target="_blank" rel="noopener">in/uzoukwumichael</a>
         </li>
       </ul>
+      <div class="cta-actions">
+        <a class="cta-link" href={`mailto:${site.email}`}>Or email me directly <span aria-hidden="true">→</span></a>
+      </div>
     </div>
 
     <div class="cta-form">
@@ -83,26 +86,63 @@ void onHome;
           <b>Send a message</b>
           <span>Lands in my inbox. I usually reply within two working days.</span>
         </div>
-        <div class="cf-row">
-          <label class="cf-field">
-            <span>Name</span>
-            <input type="text" name="name" autocomplete="name" maxlength="80" required placeholder="Your name" />
-          </label>
-          <label class="cf-field">
-            <span>Email</span>
-            <input type="email" name="email" autocomplete="email" maxlength="160" required placeholder="you@example.com" />
-          </label>
+
+        <div class="cf-summary" id="cf-summary" data-contact-summary role="alert" tabindex="-1" hidden>
+          <b>Please check the form before sending:</b>
+          <ul data-contact-summary-list></ul>
         </div>
-        <label class="cf-field">
-          <span>What is it about?</span>
-          <select name="topic">
+
+        <div class="cf-row">
+          <div class="cf-field">
+            <label for="cf-name">Name</label>
+            <input
+              id="cf-name"
+              data-contact-field="name"
+              type="text"
+              name="name"
+              autocomplete="name"
+              maxlength="80"
+              required
+              placeholder="Your name"
+              aria-describedby="cf-name-error"
+            />
+            <p class="cf-error" id="cf-name-error" data-error-for="name" hidden></p>
+          </div>
+          <div class="cf-field">
+            <label for="cf-email">Email</label>
+            <input
+              id="cf-email"
+              data-contact-field="email"
+              type="email"
+              name="email"
+              autocomplete="email"
+              maxlength="160"
+              required
+              placeholder="you@example.com"
+              aria-describedby="cf-email-error"
+            />
+            <p class="cf-error" id="cf-email-error" data-error-for="email" hidden></p>
+          </div>
+        </div>
+        <div class="cf-field">
+          <label for="cf-topic">What is it about?</label>
+          <select id="cf-topic" name="topic">
             {CONTACT_TOPICS.map((topic) => <option value={topic}>{topic}</option>)}
           </select>
-        </label>
-        <label class="cf-field">
-          <span>Message</span>
-          <textarea name="message" rows="4" maxlength="4000" required placeholder="What are you building, and where is it stuck?"></textarea>
-        </label>
+        </div>
+        <div class="cf-field">
+          <label for="cf-message">Message</label>
+          <textarea
+            id="cf-message"
+            data-contact-field="message"
+            name="message"
+            rows="4"
+            maxlength="4000"
+            required
+            placeholder="What are you building, and where is it stuck?"
+            aria-describedby="cf-message-error"></textarea>
+          <p class="cf-error" id="cf-message-error" data-error-for="message" hidden></p>
+        </div>
         <div class="cf-hp" aria-hidden="true">
           <label>Leave this field empty <input type="text" name="website" tabindex="-1" autocomplete="off" /></label>
         </div>
@@ -114,6 +154,9 @@ void onHome;
           </button>
           <p class="cf-status" data-contact-status role="status" aria-live="polite"></p>
         </div>
+        <p class="cf-privacy">
+          I only use these details to reply. Read the <a href="/privacy/">privacy policy</a>.
+        </p>
         <noscript>
           <p class="cf-noscript">
             The form needs JavaScript. You can email <a href={`mailto:${site.email}`}>{site.email}</a> directly.
@@ -128,10 +171,13 @@ void onHome;
     <nav class="footer-links" aria-label="Footer">
       <a href="/writing/">Writing</a>
       <a href="/signal/">Signal</a>
+      <a href="/search/">Search</a>
       <a href="/rss.xml">RSS</a>
       <a href={site.linkedin} target="_blank" rel="noopener">LinkedIn</a>
       <a href={site.x} target="_blank" rel="noopener">X</a>
       <a href={site.github} target="_blank" rel="noopener">GitHub</a>
+      <a href="/privacy/">Privacy</a>
+      <a href="/terms/">Terms</a>
       <button type="button" class="install-link" data-install-app hidden>
         Install app <span aria-hidden="true">↓</span>
       </button>
@@ -144,10 +190,46 @@ void onHome;
   // ---- Contact form --------------------------------------------------------
   const form = document.getElementById('contactForm') as HTMLFormElement | null;
   if (form) {
+    type FieldName = 'name' | 'email' | 'message';
+    const FIELD_ORDER: FieldName[] = ['name', 'email', 'message'];
+    const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
     const startedField = form.querySelector<HTMLInputElement>('input[name="startedAt"]');
     const statusEl = form.querySelector<HTMLElement>('[data-contact-status]');
     const submitBtn = form.querySelector<HTMLButtonElement>('button[type="submit"]');
     const sendLabel = form.querySelector<HTMLElement>('[data-send-label]');
+    const summaryEl = form.querySelector<HTMLElement>('[data-contact-summary]');
+    const summaryList = form.querySelector<HTMLElement>('[data-contact-summary-list]');
+
+    const fields: Record<FieldName, HTMLInputElement | HTMLTextAreaElement> = {
+      name: form.querySelector<HTMLInputElement>('[data-contact-field="name"]')!,
+      email: form.querySelector<HTMLInputElement>('[data-contact-field="email"]')!,
+      message: form.querySelector<HTMLTextAreaElement>('[data-contact-field="message"]')!,
+    };
+    const errorEls: Record<FieldName, HTMLElement> = {
+      name: form.querySelector<HTMLElement>('[data-error-for="name"]')!,
+      email: form.querySelector<HTMLElement>('[data-error-for="email"]')!,
+      message: form.querySelector<HTMLElement>('[data-error-for="message"]')!,
+    };
+
+    const validators: Record<FieldName, (value: string) => string> = {
+      name: (value) => {
+        if (!value) return 'Please add your name so I know who I’m replying to.';
+        if (value.length < 2) return 'Your name needs at least 2 characters.';
+        return '';
+      },
+      email: (value) => {
+        if (!value) return 'Please add your email address so I can reply.';
+        if (!EMAIL_RE.test(value)) return 'That email address does not look right. Check for a typo like name@example.com.';
+        return '';
+      },
+      message: (value) => {
+        if (!value) return 'Please write a short message so I know what this is about.';
+        if (value.length < 10) return 'Add a little more detail (at least 10 characters) so I can give you a useful reply.';
+        return '';
+      },
+    };
+
     const stamp = () => {
       if (startedField) startedField.value = String(Date.now());
     };
@@ -157,6 +239,116 @@ void onHome;
       if (!statusEl) return;
       statusEl.textContent = text;
       statusEl.dataset.tone = tone;
+    };
+
+    const clearField = (name: FieldName) => {
+      const field = fields[name];
+      const errorEl = errorEls[name];
+      field.removeAttribute('aria-invalid');
+      if (errorEl) {
+        errorEl.textContent = '';
+        errorEl.hidden = true;
+      }
+    };
+
+    const hideSummary = () => {
+      if (!summaryEl) return;
+      summaryEl.hidden = true;
+      summaryEl.classList.remove('is-general');
+      summaryList?.replaceChildren();
+    };
+
+    const clearErrors = () => {
+      FIELD_ORDER.forEach(clearField);
+      hideSummary();
+    };
+
+    const showSummary = (message: string) => {
+      if (!summaryEl || !summaryList) return;
+      summaryEl.classList.add('is-general');
+      summaryEl.firstElementChild!.textContent = message;
+      summaryList.replaceChildren();
+      summaryEl.hidden = false;
+    };
+
+    /** Show inline + summary errors. Returns the number of field errors shown. */
+    const showErrors = (errors: Partial<Record<FieldName, string>>, generalMessage = '') => {
+      const entries = FIELD_ORDER.filter((name) => Boolean(errors[name])).map((name) => [name, errors[name]!] as const);
+      FIELD_ORDER.forEach((name) => {
+        const message = errors[name] || '';
+        const field = fields[name];
+        const errorEl = errorEls[name];
+        if (message) {
+          field.setAttribute('aria-invalid', 'true');
+          if (errorEl) {
+            errorEl.textContent = message;
+            errorEl.hidden = false;
+          }
+        } else {
+          clearField(name);
+        }
+      });
+
+      if (entries.length) {
+        setStatus(generalMessage || entries[0]![1], 'error');
+        if (summaryEl && summaryList) {
+          summaryEl.classList.remove('is-general');
+          summaryEl.firstElementChild!.textContent = `Please fix ${entries.length === 1 ? 'this field' : `these ${entries.length} fields`} before sending:`;
+          summaryList.replaceChildren(
+            ...entries.map(([name, message]) => {
+              const li = document.createElement('li');
+              const link = document.createElement('a');
+              link.href = `#cf-${name}`;
+              link.textContent = message;
+              link.addEventListener('click', (event) => {
+                event.preventDefault();
+                fields[name].focus();
+              });
+              li.append(link);
+              return li;
+            }),
+          );
+          summaryEl.hidden = false;
+        }
+        // Multiple problems: focus the summary so every error is read out.
+        // One problem: go straight to the field that needs fixing.
+        if (entries.length > 1) summaryEl?.focus();
+        else fields[entries[0]![0]].focus();
+        return entries.length;
+      }
+
+      if (generalMessage) {
+        setStatus(generalMessage, 'error');
+        showSummary(generalMessage);
+      } else {
+        hideSummary();
+      }
+      return 0;
+    };
+
+    FIELD_ORDER.forEach((name) => {
+      const field = fields[name];
+      field.addEventListener('input', () => {
+        if (!field.hasAttribute('aria-invalid')) return;
+        // Once the field becomes valid, clear its error immediately.
+        if (!validators[name](field.value.trim())) {
+          clearField(name);
+          const anyInvalid = FIELD_ORDER.some((other) => fields[other].hasAttribute('aria-invalid'));
+          if (!anyInvalid) {
+            hideSummary();
+            if (statusEl?.dataset.tone === 'error') setStatus('', '');
+          }
+        }
+      });
+    });
+
+    const currentErrors = (): Partial<Record<FieldName, string>> => {
+      const errors: Partial<Record<FieldName, string>> = {};
+      for (const name of FIELD_ORDER) {
+        const message = validators[name](fields[name].value.trim());
+        if (message) errors[name] = message;
+      }
+      return errors;
     };
 
     form.addEventListener('submit', async (event) => {
@@ -173,11 +365,15 @@ void onHome;
         startedAt: Number(startedField?.value || Date.now()),
       };
 
-      // Quick client-side hints first; the server is the real validator.
-      if (payload.name.length < 2) return setStatus('Tell me your name (at least 2 characters).', 'error');
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(payload.email)) return setStatus('That email address does not look right.', 'error');
-      if (payload.message.length < 10) return setStatus('Add a little more detail (at least 10 characters).', 'error');
+      // Quick client-side checks first; the server is the real validator.
+      const errors = currentErrors();
+      if (Object.keys(errors).length) {
+        showErrors(errors);
+        return;
+      }
 
+      clearErrors();
+      hideSummary();
       submitBtn.disabled = true;
       if (sendLabel) sendLabel.textContent = 'Sending';
       setStatus('', '');
@@ -187,16 +383,30 @@ void onHome;
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
         });
-        const result = (await response.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+        const result = (await response.json().catch(() => null)) as {
+          ok?: boolean;
+          error?: string;
+          errors?: Partial<Record<FieldName, string>>;
+        } | null;
         if (!response.ok || !result?.ok) {
-          setStatus(result?.error || 'Could not send that just now. Try again, or email me directly.', 'error');
+          const fallback = result?.error || 'Could not send that just now. Try again, or email me directly.';
+          const serverErrors: Partial<Record<FieldName, string>> = {};
+          if (result?.errors && typeof result.errors === 'object') {
+            for (const name of FIELD_ORDER) {
+              const message = result.errors[name];
+              if (typeof message === 'string' && message.trim()) serverErrors[name] = message;
+            }
+          }
+          if (Object.keys(serverErrors).length) showErrors(serverErrors, fallback);
+          else showErrors({}, fallback);
           return;
         }
         form.reset();
+        clearErrors();
         stamp();
         setStatus('Message sent. It is in my inbox — I usually reply within two working days.', 'ok');
       } catch {
-        setStatus('That did not go through — check your connection, or email me directly.', 'error');
+        showErrors({}, 'That did not go through — check your connection, or email me directly.');
       } finally {
         submitBtn.disabled = false;
         if (sendLabel) sendLabel.textContent = 'Send message';

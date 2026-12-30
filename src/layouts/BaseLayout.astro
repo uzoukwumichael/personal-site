@@ -15,6 +15,8 @@ interface Props {
   tags?: string[];
   ogImage?: string;
   ogImageAlt?: string;
+  ogImageWidth?: number;
+  ogImageHeight?: number;
   jsonLd?: Record<string, unknown> | null;
   bodyClass?: string;
 }
@@ -31,6 +33,8 @@ const {
   tags = [],
   ogImage,
   ogImageAlt,
+  ogImageWidth,
+  ogImageHeight,
   jsonLd = null,
   bodyClass,
 } = Astro.props;
@@ -40,7 +44,10 @@ const canonical = new URL(path, origin.endsWith('/') ? origin : `${origin}/`).hr
 const defaultOg = new URL('/og.png', origin).href;
 const image = ogImage ? (ogImage.startsWith('http') ? ogImage : new URL(ogImage, origin).href) : defaultOg;
 const imageAlt = ogImageAlt || 'Uzoukwu Michael — I build clarity into noisy markets.';
+const imageWidth = ogImage ? ogImageWidth : 1200;
+const imageHeight = ogImage ? ogImageHeight : 630;
 const rssHref = new URL('/rss.xml', origin).href;
+const sitemapHref = new URL('/sitemap.xml', origin).href;
 const jsonLdString = jsonLd ? JSON.stringify(jsonLd).replace(/</g, '\\u003c') : null;
 ---
 
@@ -68,6 +75,7 @@ const jsonLdString = jsonLd ? JSON.stringify(jsonLd).replace(/</g, '\\u003c') : 
     <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="sitemap" type="application/xml" title="Sitemap" href={sitemapHref} />
     <link rel="alternate" type="application/rss+xml" title="Uzoukwu Michael — Writing" href={rssHref} />
     <link rel="me" href={site.linkedin} />
     <link rel="me" href={site.x} />
@@ -80,8 +88,9 @@ const jsonLdString = jsonLd ? JSON.stringify(jsonLd).replace(/</g, '\\u003c') : 
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
     <meta property="og:image" content={image} />
-    {!ogImage && <meta property="og:image:width" content="1200" />}
-    {!ogImage && <meta property="og:image:height" content="630" />}
+    <meta property="og:image:secure_url" content={image} />
+    {imageWidth ? <meta property="og:image:width" content={String(imageWidth)} /> : null}
+    {imageHeight ? <meta property="og:image:height" content={String(imageHeight)} /> : null}
     <meta property="og:image:alt" content={imageAlt} />
     <meta property="og:locale" content="en_GB" />
     {publishedTime && <meta property="article:published_time" content={publishedTime} />}

@@ -1,0 +1,280 @@
+---
+import LegalLayout from '../layouts/LegalLayout.astro';
+import { webPageGraph } from '../lib/schema';
+
+const origin = Astro.locals.origin;
+const title = 'Privacy Policy — Uzoukwu Michael';
+const description =
+  'How this site handles your data in plain English: no ad cookies, no third-party trackers, cookieless aggregate page counts, and what happens when you get in touch.';
+const summary =
+  'This is a personal website, not an advertising business. I do not sell data, run ad cookies or embed third-party trackers. Here is exactly what is collected, why, and what you can ask me to do about it.';
+---
+
+<LegalLayout
+  title={title}
+  description={description}
+  path="/privacy/"
+  kicker="Privacy Policy"
+  headingHtml="Privacy, <em>in plain English.</em>"
+  summary={summary}
+  updated="28 December 2026"
+  updatedIso="2026-12-28"
+  current="privacy"
+  jsonLd={webPageGraph(origin, {
+    path: '/privacy/',
+    name: title,
+    description,
+    type: 'WebPage',
+    includeBreadcrumb: 'Privacy Policy',
+  })}
+>
+  <div class="legal-callout">
+    <b>The short version</b>
+    <ul>
+      <li>No advertising cookies, no third-party trackers, no pixels, no fingerprinting, no data selling.</li>
+      <li>Page views are counted in aggregate without cookies or IP addresses — just a path, a day and a number.</li>
+      <li class="no">There is no visitor cookie, so there is no cookie banner to click. Only the site owner’s admin sign-in sets a cookie.</li>
+      <li>If you use the contact form, I store what you send (plus a one-way hash of your IP) so I can reply and block spam.</li>
+      <li>If the AI assistant is enabled, your question goes to an AI provider (Groq or Google Gemini). It is not saved on this site’s database.</li>
+      <li>You can ask me to access, correct or delete your data at any time: <a href="mailto:uzoukwumichael49@gmail.com">uzoukwumichael49@gmail.com</a>.</li>
+    </ul>
+  </div>
+
+  <nav class="legal-toc" aria-label="On this page">
+    <b>On this page</b>
+    <ol>
+      <li><a href="#who">1. Who is responsible</a></li>
+      <li><a href="#what">2. What is collected and why</a></li>
+      <li><a href="#cookies">3. Cookies and tracking</a></li>
+      <li><a href="#sharing">4. Who your data is shared with</a></li>
+      <li><a href="#retention">5. How long it is kept</a></li>
+      <li><a href="#security">6. How it is protected</a></li>
+      <li><a href="#rights">7. Your rights</a></li>
+      <li><a href="#children">8. Children</a></li>
+      <li><a href="#transfers">9. Data outside Nigeria</a></li>
+      <li><a href="#changes">10. Changes to this policy</a></li>
+      <li><a href="#contact">11. How to reach me</a></li>
+    </ol>
+  </nav>
+
+  <h2 id="who">1. Who is responsible</h2>
+  <p>
+    This website is the personal site of <strong>Uzoukwu Michael</strong>, a founder, programmer and
+    GTM researcher based in Imo State, Nigeria. For the purposes of data protection law, I am the
+    controller of the personal data described here.
+  </p>
+  <p>
+    Questions, requests or complaints about privacy can go to
+    <a href="mailto:uzoukwumichael49@gmail.com">uzoukwumichael49@gmail.com</a>. I read everything and
+    aim to respond within a few working days.
+  </p>
+
+  <h2 id="what">2. What is collected and why</h2>
+  <p>There are only four places where any data is involved when you use this site.</p>
+
+  <h3>2.1 Page views (aggregate and cookieless)</h3>
+  <p>
+    To know which essays people actually read, the server counts page views itself. A row in the
+    site’s own SQLite database records three things and nothing else: the <strong>public path</strong>
+    (for example <code>/writing/…/</code>), the <strong>day</strong> in West Africa Time (UTC+1), and
+    an <strong>incremented count</strong>.
+  </p>
+  <ul>
+    <li>No IP address, no cookie, no device identifier and no fingerprint.</li>
+    <li>No query strings, no referrer, no user agent stored, no cross-site tracking, no ad partners.</li>
+    <li>Automated bots, crawlers and link previews are ignored. Admin, API, error and offline pages are never counted.</li>
+  </ul>
+  <p>
+    The result is a number per page per day. Because it cannot identify you and does not touch your
+    device, it needs no cookie banner. These counts are only visible to me in the admin dashboard.
+  </p>
+
+  <h3>2.2 The contact form</h3>
+  <p>When you send a message through the <a href="/#contact">contact form</a>, I collect:</p>
+  <ul>
+    <li><strong>Your name, email address, chosen topic and message</strong> — so I can read and reply to you.</li>
+    <li>
+      <strong>A one-way cryptographic hash of your IP address</strong> (salted with a server secret)
+      and your <strong>browser’s user-agent string</strong>, stored alongside the message — so spam and
+      abuse can be traced and blocked if needed.
+    </li>
+    <li>
+      A temporary <strong>in-memory counter</strong> keyed by IP address to rate-limit the form to 5
+      messages per hour. It is not written to the database and resets within the hour.
+    </li>
+    <li>
+      A hidden timing and trap field filled in by bots, so automated submissions can be dropped
+      silently before they reach the inbox.
+    </li>
+  </ul>
+  <p>
+    If email notifications are switched on, your message is also passed to
+    <strong>Resend</strong> (an email delivery service) so a copy can reach my inbox. Email is not
+    used for marketing lists and you will not be added to any newsletter.
+  </p>
+  <p>
+    The purpose is to answer your enquiry (taking steps at your request before a possible agreement)
+    and to keep the site free of spam (my legitimate interest). You do not have to use the form —
+    email, WhatsApp and LinkedIn links are listed on the site if you prefer them.
+  </p>
+
+  <h3>2.3 The “Ask” assistant</h3>
+  <p>
+    The question box on the home page answers questions about my work. When an AI provider is
+    configured, your question and the most recent turns of that conversation are sent to that
+    provider — currently <strong>Groq</strong> or <strong>Google Gemini</strong> — together with a
+    built-in summary of this site as context. If no provider is configured, or the provider is
+    unavailable, the answer is produced by a scripted index that runs entirely on this server.
+  </p>
+  <ul>
+    <li>Questions and answers are <strong>not saved to this site’s database</strong>.</li>
+    <li>A temporary counter keyed by IP address limits the assistant to 18 questions per 10 minutes; it lives in memory and resets on its own.</li>
+    <li>AI providers process requests under their own privacy policies and may keep them for a limited period for abuse monitoring. Please do not type confidential or sensitive personal information into the assistant.</li>
+  </ul>
+  <p>
+    More on how the assistant can be wrong is in the <a href="/terms/#assistant">Terms &amp; Conditions</a>.
+  </p>
+
+  <h3>2.4 Admin sign-in (the site owner only)</h3>
+  <p>
+    The private admin area at <code>/admin</code> is protected by a password. Signing in sets a
+    single strictly necessary cookie (<code>um_admin</code>) that keeps me signed in for up to
+    seven days. It is <code>HttpOnly</code>, <code>SameSite=Strict</code>, signed, and marked
+    <code>Secure</code> over HTTPS. Visitors never receive this cookie.
+  </p>
+
+  <h3>2.5 Server logs</h3>
+  <p>
+    Like almost every website, my hosting provider may automatically keep standard technical logs
+    (IP address, time, requested URL, status code and user agent) for security, abuse prevention
+    and troubleshooting. Those logs are controlled by the host’s own retention settings.
+  </p>
+
+  <h2 id="cookies">3. Cookies and tracking</h2>
+  <p>Here is the complete list of cookies this site can set:</p>
+  <table>
+    <thead>
+      <tr>
+        <th>Name</th>
+        <th>Who gets it</th>
+        <th>Purpose</th>
+        <th>Duration</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>um_admin</code></td>
+        <td>Only the site owner after signing in at <code>/admin</code></td>
+        <td>Strictly necessary to keep the admin session signed in</td>
+        <td>Up to 7 days (cleared on sign-out)</td>
+      </tr>
+    </tbody>
+  </table>
+  <p>
+    That is the whole list. There are <strong>no analytics cookies, no advertising cookies, no
+    social media pixels, no embedded comment systems and no third-party scripts</strong>. Fonts,
+    styles and images are served from this site itself. Because no non-essential cookie is set,
+    there is nothing to opt into and no cookie banner is required.
+  </p>
+  <p>
+    Your browser’s privacy controls (for example “Do Not Track” or blocking all cookies) will not
+    break any public page. You can also read the site in any browser that blocks cookies entirely.
+  </p>
+  <p>
+    If this ever changes — for example, if I add a third-party analytics tool — I will update this
+    policy first and ask for consent where the law requires it.
+  </p>
+
+  <h2 id="sharing">4. Who your data is shared with</h2>
+  <p>I do not sell, rent or trade personal data. Data is only shared with service providers needed to run the site:</p>
+  <ul>
+    <li><strong>The hosting provider</strong> that runs the server and stores the site database and uploads.</li>
+    <li><strong>Resend</strong> — only if email notifications are enabled and you send a contact message, so the message can be delivered to my inbox.</li>
+    <li><strong>Groq or Google Gemini</strong> — only if an AI provider is enabled and you use the Ask assistant, so your question can be answered.</li>
+    <li><strong>Professional advisers or authorities</strong> — only where required by law or strictly necessary to establish or defend legal claims.</li>
+  </ul>
+  <p>
+    Links to LinkedIn, X, Instagram, WhatsApp, GitHub and email open third-party services. Once you
+    leave this site, those companies’ own privacy policies apply.
+  </p>
+
+  <h2 id="retention">5. How long it is kept</h2>
+  <ul>
+    <li><strong>Contact messages:</strong> kept while your enquiry is being handled and for up to 24 months afterwards so I can follow up on a conversation, then deleted. Ask me and I will delete it sooner. Anything needed to resolve a legal dispute may be kept longer, only as long as needed.</li>
+    <li><strong>IP hash and user agent attached to a message:</strong> deleted together with the message.</li>
+    <li><strong>In-memory rate-limit counters:</strong> reset within 1 hour (contact form) or 10 minutes (assistant); never written to disk.</li>
+    <li><strong>Aggregate page-view counts:</strong> kept indefinitely. They contain no personal data and cannot be linked back to a person.</li>
+    <li><strong>Admin cookie:</strong> up to 7 days, or immediately when the owner signs out.</li>
+    <li><strong>Provider logs:</strong> retained according to the hosting, email and AI providers’ own policies.</li>
+  </ul>
+
+  <h2 id="security">6. How it is protected</h2>
+  <p>I take a deliberately lean approach to security, because data you never collect cannot leak:</p>
+  <ul>
+    <li>The public site is served over HTTPS with HSTS when deployed behind HTTPS. Plain HTTP is redirected to HTTPS.</li>
+    <li>Admin sessions use a signed, <code>HttpOnly</code>, <code>SameSite=Strict</code> cookie; the admin password is stored only as a server-side environment value, never in the public code.</li>
+    <li>Login attempts are rate-limited, admin endpoints reject cross-origin writes, and the contact form only accepts JSON from its own origin, with rate limits, a honeypot and timing checks.</li>
+    <li>AI and email API keys, if used, live only on the server and are never exposed in the browser.</li>
+  </ul>
+  <p>
+    No website can promise absolute security. Please do not send passwords, payment card details,
+    government ID numbers or other sensitive information through the contact form or assistant.
+  </p>
+
+  <h2 id="rights">7. Your rights</h2>
+  <p>
+    Under the <strong>Nigeria Data Protection Act 2023</strong> (supervised by the Nigeria Data
+    Protection Commission), and under the GDPR or UK GDPR if you are in Europe or the UK, you have
+    the right to:
+  </p>
+  <ul>
+    <li>ask what personal data I hold about you and get a copy;</li>
+    <li>ask me to correct anything inaccurate;</li>
+    <li>ask me to delete your data;</li>
+    <li>object to or ask me to restrict processing (for example, the spam hash or a message you sent);</li>
+    <li>receive your data in a portable format where that applies;</li>
+    <li>withdraw consent at any time where processing relies on consent — without affecting what was already lawful;</li>
+    <li>complain to the <a href="https://www.ndpc.gov.ng/" target="_blank" rel="noopener">Nigeria Data Protection Commission</a> or your local data protection authority.</li>
+  </ul>
+  <p>
+    To use any of these rights, email
+    <a href="mailto:uzoukwumichael49@gmail.com">uzoukwumichael49@gmail.com</a> from the address you
+    used (or describe enough for me to find your message). I will reply within 30 days. I may ask
+    for reasonable proof of identity so I do not hand someone else your message.
+  </p>
+
+  <h2 id="children">8. Children</h2>
+  <p>
+    This site is written for people building products, researching markets and arguing about
+    go-to-market. It is not directed at children under 18, and I do not knowingly collect their
+    personal data. If a child has sent a message, email me and I will delete it promptly.
+  </p>
+
+  <h2 id="transfers">9. Data outside Nigeria</h2>
+  <p>
+    This site is hosted on servers that may be outside Nigeria. Email delivery (Resend) and AI
+    answering (Groq or Google) may also process data in the United States, the European Union or
+    other countries where those providers operate. Where personal data leaves Nigeria, I rely on
+    the providers’ contractual and technical safeguards and only use them for the purposes
+    described above.
+  </p>
+
+  <h2 id="changes">10. Changes to this policy</h2>
+  <p>
+    If the site’s practices change — for example a new analytics tool, a newsletter or a different
+    provider — I will update this page and change the “last updated” date at the top. Significant
+    changes will be summarised clearly here. Continuing to use the site after a change means you
+    accept the updated policy.
+  </p>
+
+  <h2 id="contact">11. How to reach me</h2>
+  <p>
+    Email <a href="mailto:uzoukwumichael49@gmail.com">uzoukwumichael49@gmail.com</a>, use the
+    <a href="/#contact">contact form</a>, or pick any social link on the home page. You do not need
+    a lawyer to ask a question — plain English works fine.
+  </p>
+  <p class="legal-note">
+    This policy is written to match how this website is actually built. It is provided for
+    transparency and is not legal advice to anyone else.
+  </p>
+</LegalLayout>

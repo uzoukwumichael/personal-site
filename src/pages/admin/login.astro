@@ -44,6 +44,7 @@ const configured = adminConfigured();
             required
             autofocus
             placeholder="Your admin password"
+            aria-describedby="loginError"
           />
         </div>
         <p class="login-error" id="loginError" role="alert" aria-live="assertive"></p>
@@ -59,7 +60,7 @@ const configured = adminConfigured();
     </main>
 
     <script>
-      import { api } from '../../scripts/admin';
+      import { api, setFieldError } from '../../scripts/admin';
 
       const next = document.body.dataset.next || '/admin';
       const form = document.getElementById('loginForm') as HTMLFormElement;
@@ -68,11 +69,14 @@ const configured = adminConfigured();
       const btn = document.getElementById('loginBtn') as HTMLButtonElement;
       const label = document.getElementById('loginLabel') as HTMLElement;
 
+      input.addEventListener('input', () => setFieldError(input, ''));
+
       form.addEventListener('submit', async (event) => {
         event.preventDefault();
         const password = input.value;
         if (!password) {
           errorEl.textContent = 'Enter your admin password.';
+          input.setAttribute('aria-invalid', 'true');
           input.focus();
           return;
         }
@@ -85,6 +89,7 @@ const configured = adminConfigured();
           location.href = next;
         } catch (error) {
           errorEl.textContent = error instanceof Error ? error.message : 'Could not sign in.';
+          input.setAttribute('aria-invalid', 'true');
           btn.disabled = false;
           label.textContent = 'Sign in';
           input.select();

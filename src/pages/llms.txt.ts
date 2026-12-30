@@ -20,12 +20,17 @@ export function GET(context: APIContext) {
   lines.push('');
   lines.push(`Canonical site: ${origin}/`);
   lines.push(`Last updated: ${site.updated}`);
+  lines.push(`Site search (JSON): ${origin}/api/search?q=your+query`);
+  lines.push(`Search suggestions (JSON): ${origin}/api/suggest?q=your+query`);
   lines.push('');
   lines.push('## Pages');
   lines.push('');
   lines.push(`- [Home](${origin}/): Profile, selected work, GTM research notes, Signal feed, Now, writing and contact form.`);
   lines.push(`- [Writing](${origin}/writing/): Essays and field notes with RSS at ${origin}/rss.xml.`);
   lines.push(`- [Signal](${origin}/signal/): Short notes, pictures and video clips.`);
+  lines.push(`- [Search](${origin}/search/): Semantic site search with smart autocomplete across essays, projects, GTM notes, answers and pages.`);
+  lines.push(`- [Privacy Policy](${origin}/privacy/): What the site collects (cookieless aggregate page counts, contact messages, no ad cookies) and visitor choices.`);
+  lines.push(`- [Terms & Conditions](${origin}/terms/): Terms for using this site and its content.`);
   lines.push(`- [Contact](${origin}/#contact): Contact form, email (${site.email}), WhatsApp (${site.whatsappDisplay}), LinkedIn and other socials.`);
   lines.push('');
   lines.push('## About (short)');

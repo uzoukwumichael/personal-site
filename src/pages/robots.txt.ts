@@ -29,7 +29,7 @@ export function GET(context: APIContext) {
   const origin = getOrigin(context.url);
   const lines: string[] = [
     '# robots.txt — Uzoukwu Michael',
-    '# Public pages, writing, Signal and llms.txt are open to search and AI engines.',
+    '# Public pages, writing, Signal, Search, legal pages and llms.txt are open to search and AI engines.',
     '',
     'User-agent: *',
     'Allow: /',

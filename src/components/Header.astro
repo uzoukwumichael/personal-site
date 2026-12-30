@@ -1,7 +1,7 @@
 ---
 interface Props {
   onHome?: boolean;
-  active?: 'writing' | 'signal';
+  active?: 'writing' | 'signal' | 'search';
 }
 
 const { onHome = false, active } = Astro.props;
@@ -12,10 +12,11 @@ const href = (target: string) => (onHome && target.startsWith('/#') ? target.sli
   <a class="brand" href="/" aria-label="Uzoukwu Michael — home">UM<span>.</span></a>
   <nav class="nav-links" aria-label="Primary">
     <a href={href('/#work')}>Work</a>
-    <a href={href('/#gtm')}>GTM</a>
+    <a class="nav-opt" href={href('/#gtm')}>GTM</a>
     <a href="/signal/" aria-current={active === 'signal' ? 'page' : undefined}>Signal</a>
     <a href="/writing/" aria-current={active === 'writing' ? 'page' : undefined}>Writing</a>
-    <a href={href('/#ask')}>Ask</a>
+    <a href="/search/" aria-current={active === 'search' ? 'page' : undefined}>Search</a>
+    <a class="nav-opt" href={href('/#ask')}>Ask</a>
     <a href={href('/#contact')}>Contact</a>
   </nav>
   <a class="avail" href={href('/#contact')}><i aria-hidden="true"></i> Open to good conversations</a>

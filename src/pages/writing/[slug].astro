@@ -4,7 +4,9 @@ import NotFound from '../../components/NotFound.astro';
 import { site } from '../../data/site';
 import { formatFullDate, readingTime } from '../../lib/format';
 import { getPublishedPostBySlug, listPublishedPosts } from '../../lib/server/posts';
-import { renderMarkdown, stripMarkdown } from '../../lib/server/markdown';
+import { getMediaByUrl } from '../../lib/server/media';
+import { relatedPosts } from '../../lib/server/search';
+import { renderMarkdown, stripMarkdown, truncate } from '../../lib/server/markdown';
 import { articleGraph } from '../../lib/schema';
 import '../../styles/writing.css';
 
@@ -29,6 +31,20 @@ const bodyHtml = post ? renderMarkdown(post.body) : '';
 const all = post ? listPublishedPosts() : [];
 const currentIndex = post ? all.findIndex((item) => item.id === post.id) : -1;
 const nextPost = all.length > 1 && currentIndex !== -1 ? all[(currentIndex + 1) % all.length] : undefined;
+
+// Cover dimensions come from the media library when available, so the browser
+// reserves space (no layout shift) and OG tags advertise the real size.
+const coverMedia = post ? getMediaByUrl(post.coverUrl) : null;
+const coverWidth = coverMedia?.width ?? undefined;
+const coverHeight = coverMedia?.height ?? undefined;
+
+// Content recommendations: related essays (by shared tags, title and body terms),
+// skipping the "Read next" essay so nothing appears twice.
+const related = post
+  ? relatedPosts(post, all, 3)
+      .filter((item) => item.id !== nextPost?.id)
+      .slice(0, 2)
+  : [];
 
 const shareText = post ? `${post.title} — ${post.kicker || 'Essay'}` : '';
 const shareLinks = post
@@ -69,6 +85,8 @@ const shareLinks = post
       tags={post.tags}
       ogImage={post.coverUrl ?? undefined}
       ogImageAlt={post.coverAlt || post.title}
+      ogImageWidth={coverWidth}
+      ogImageHeight={coverHeight}
       bodyClass="essay-body"
       jsonLd={articleGraph(post, origin, { wordCount, image: post.coverUrl ?? undefined })}
     >
@@ -77,8 +95,8 @@ const shareLinks = post
           <a class="brand" href="/" aria-label="Uzoukwu Michael — home">UM<span>.</span></a>
           <nav class="essay-nav" aria-label="Essay navigation">
             <a href="/writing/">← Notebook</a>
+            <a class="secondary" href="/search/">Search</a>
             <a class="secondary" href="/signal/">Signal</a>
-            <a class="secondary" href="/#work">Work</a>
             <a href="/#contact">Contact</a>
           </nav>
         </header>
@@ -116,8 +134,11 @@ const shareLinks = post
                   <img
                     src={post.coverUrl}
                     alt={post.coverAlt || shareText || post.title}
+                    width={coverWidth}
+                    height={coverHeight}
                     loading="eager"
                     decoding="async"
+                    fetchpriority="high"
                   />
                 </figure>
               )
@@ -155,8 +176,8 @@ const shareLinks = post
                 </div>
               </div>
               <div class="essay-actions">
-                <a class="btn btn-solid" href={site.linkedin} target="_blank" rel="noopener">
-                  Disagree? Message me <span class="arr" aria-hidden="true">↗</span>
+                <a class="btn btn-solid" href="/#contact">
+                  Start a conversation <span class="arr" aria-hidden="true">→</span>
                 </a>
                 <a class="btn btn-ghost" href="/writing/">
                   All writing <span class="arr" aria-hidden="true">→</span>
@@ -180,6 +201,26 @@ const shareLinks = post
               </aside>
             )
           }
+
+          {
+            related.length > 0 && (
+              <section class="essay-related" aria-labelledby="related-title">
+                <div class="kicker" id="related-title">Related reading</div>
+                <ul class="essay-related-list">
+                  {related.map((item) => (
+                    <li>
+                      <a href={`/writing/${item.slug}/`}>
+                        <span class="essay-related-kicker">{item.kicker}</span>
+                        <b>{item.title}</b>
+                        <span class="essay-related-note">{truncate(item.standfirst, 130)}</span>
+                        <span class="essay-related-more">Read the essay →</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )
+          }
         </main>
 
         <footer class="essay-bottom">
@@ -188,6 +229,9 @@ const shareLinks = post
             <a href="/">Home</a>
             <a href="/writing/">Writing</a>
             <a href="/signal/">Signal</a>
+            <a href="/search/">Search</a>
+            <a href="/privacy/">Privacy</a>
+            <a href="/terms/">Terms</a>
             <a href="/rss.xml">RSS</a>
             <a href={site.linkedin} target="_blank" rel="noopener">LinkedIn</a>
             <a href={site.github} target="_blank" rel="noopener">GitHub</a>

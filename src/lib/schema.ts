@@ -43,6 +43,42 @@ export function websiteSchema(origin: string) {
     description: site.description,
     inLanguage: 'en',
     publisher: { '@id': `${origin}/${PERSON_ID}` },
+    potentialAction: {
+      '@type': 'SearchAction',
+      target: {
+        '@type': 'EntryPoint',
+        urlTemplate: `${origin}/search/?q={search_term_string}`,
+      },
+      'query-input': 'required name=search_term_string',
+    },
+  };
+}
+
+/** WebPage graph for simple public pages (legal pages, search landing). */
+export function webPageGraph(
+  origin: string,
+  options: { path: string; name: string; description: string; type?: string; includeBreadcrumb?: string },
+) {
+  const url = absoluteUrl(options.path, origin);
+  const trail = [{ name: 'Home', path: '/' }];
+  if (options.includeBreadcrumb) trail.push({ name: options.includeBreadcrumb, path: options.path });
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': options.type || 'WebPage',
+        '@id': `${url}#webpage`,
+        url,
+        name: options.name,
+        description: options.description,
+        isPartOf: { '@id': `${origin}/${WEBSITE_ID}` },
+        about: { '@id': `${origin}/${PERSON_ID}` },
+        inLanguage: 'en',
+      },
+      websiteSchema(origin),
+      personSchema(origin),
+      breadcrumbSchema(origin, trail),
+    ],
   };
 }
 

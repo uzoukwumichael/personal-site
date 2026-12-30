@@ -91,6 +91,63 @@ export function confirmAction(message: string): boolean {
   return window.confirm(message);
 }
 
+// ---- Inline field validation -------------------------------------------------
+// Forms keep working with a plain toast, but a short message under the field
+// tells the owner exactly which input needs fixing and why.
+
+function errorFor(field: HTMLElement): HTMLElement | null {
+  const id = field.getAttribute('data-admin-error-for') || field.id || '';
+  if (!id) return null;
+  return field.closest('form')?.querySelector<HTMLElement>(`[data-admin-error="${CSS.escape(id)}"]`) ?? document.querySelector<HTMLElement>(`[data-admin-error="${CSS.escape(id)}"]`);
+}
+
+/** Show (or clear, with an empty message) an inline error for one field. */
+export function setFieldError(field: HTMLElement | null, message: string): void {
+  if (!field) return;
+  const id = field.getAttribute('data-admin-error-for') || field.id || '';
+  let errorEl = errorFor(field);
+  if (!message) {
+    field.removeAttribute('aria-invalid');
+    if (errorEl) {
+      errorEl.textContent = '';
+      errorEl.hidden = true;
+    }
+    return;
+  }
+  if (!errorEl && id) {
+    errorEl = document.createElement('p');
+    errorEl.className = 'field-error';
+    errorEl.id = `${id}-error`;
+    errorEl.dataset.adminError = id;
+    errorEl.setAttribute('role', 'alert');
+    field.insertAdjacentElement('afterend', errorEl);
+  }
+  field.setAttribute('aria-invalid', 'true');
+  if (errorEl) {
+    errorEl.textContent = message;
+    errorEl.hidden = false;
+    const describedBy = (field.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean);
+    if (errorEl.id && !describedBy.includes(errorEl.id)) {
+      describedBy.push(errorEl.id);
+      field.setAttribute('aria-describedby', describedBy.join(' '));
+    }
+  }
+}
+
+export function clearFieldError(field: HTMLElement | null): void {
+  setFieldError(field, '');
+}
+
+export function clearFieldErrors(scope: ParentNode = document): void {
+  scope.querySelectorAll<HTMLElement>('[aria-invalid="true"]').forEach((field) => {
+    field.removeAttribute('aria-invalid');
+  });
+  scope.querySelectorAll<HTMLElement>('[data-admin-error]').forEach((errorEl) => {
+    errorEl.textContent = '';
+    errorEl.hidden = true;
+  });
+}
+
 const FLASH_KEY = 'um_admin_flash';
 
 /** Queue a toast that survives a redirect to another admin page. */

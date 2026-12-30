@@ -6,7 +6,7 @@ export const site = {
   location: 'Imo State, Nigeria',
   timezone: 'UTC+1',
   description:
-    'Uzoukwu Michael is a founder, programmer and GTM researcher in Imo State, Nigeria. Founder and CEO of Nexus Intelligence. I build AI products and research go-to-market for markets that are usually served last.',
+    'Uzoukwu Michael — founder, programmer and GTM researcher in Imo State, Nigeria. Founder and CEO of Nexus Intelligence. I build clarity into noisy markets.',
   linkedin: 'https://www.linkedin.com/in/uzoukwumichael',
   github: 'https://github.com/uzoukwumichael',
   x: 'https://x.com/UzoukwuMichael2',
@@ -19,7 +19,8 @@ export const site = {
     kindling: 'https://github.com/uzoukwumichael/Kindred-small-business-',
     nsm: 'https://github.com/uzoukwumichael/Nigeria-State-Monitor',
   },
-  updated: '26 December 2026',
+  updated: '28 December 2026',
+  updatedIso: '2026-12-28',
 } as const;
 
 export type SocialId = 'linkedin' | 'x' | 'instagram' | 'whatsapp' | 'email' | 'github';

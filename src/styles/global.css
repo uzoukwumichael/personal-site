@@ -18,7 +18,7 @@
   --muted: #6c6356;
   --line: rgba(24, 21, 16, 0.18);
   --line-soft: rgba(24, 21, 16, 0.1);
-  --orange: #df4b26;
+  --orange: #b83718;
   --yellow: #ffe27a;
   --blue: #1f3dff;
   --lime: #d8ff5f;
@@ -586,6 +586,44 @@ code {
   border-color: var(--lime);
 }
 
+.cta-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  margin-top: 20px;
+}
+
+.cta-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 8px 0;
+  font: 600 10.5px/1.2 var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-decoration: none;
+  color: var(--lime);
+  border-bottom: 1px solid rgba(216, 255, 95, 0.55);
+  transition:
+    color 0.18s ease,
+    border-color 0.18s ease;
+}
+
+.cta-link:hover {
+  color: #fff;
+  border-color: #fff;
+}
+
+.cta-link span {
+  transition: transform 0.18s ease;
+}
+
+.cta-link:hover span {
+  transform: translateX(3px);
+}
+
 .cta :focus-visible {
   outline-color: var(--lime);
 }
@@ -636,7 +674,7 @@ code {
   min-width: 0;
 }
 
-.cf-field > span {
+.cf-field > label {
   font: 600 9px/1.2 var(--mono);
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -647,11 +685,11 @@ code {
 .cf-field select,
 .cf-field textarea {
   width: 100%;
-  padding: 10px 11px;
+  padding: 11px 12px;
   background: #fff;
   border: 1px solid var(--ink);
   border-radius: 5px;
-  font: 500 14px/1.4 var(--sans);
+  font: 500 14.5px/1.4 var(--sans);
   color: var(--ink);
   box-shadow: 2px 2px 0 rgba(24, 21, 16, 0.12);
 }
@@ -663,7 +701,8 @@ code {
 
 .cf-field input::placeholder,
 .cf-field textarea::placeholder {
-  color: #948a7c;
+  color: #6f6659;
+  opacity: 1;
 }
 
 .cf-field input:focus-visible,
@@ -671,6 +710,85 @@ code {
 .cf-field textarea:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 1px;
+}
+
+.cf-field input[aria-invalid='true'],
+.cf-field textarea[aria-invalid='true'] {
+  border-color: #b3261e;
+  box-shadow: 2px 2px 0 rgba(179, 38, 30, 0.25);
+  background: #fffaf8;
+}
+
+.cf-error {
+  margin: 0;
+  font: 500 12.5px/1.45 var(--sans);
+  color: #a51f18;
+}
+
+.cf-error[hidden] {
+  display: none;
+}
+
+.cf-summary {
+  padding: 11px 13px 12px;
+  background: #fdeeea;
+  border: 1px solid #b3261e;
+  border-left-width: 4px;
+  border-radius: 6px;
+  color: var(--ink);
+}
+
+.cf-summary[hidden] {
+  display: none;
+}
+
+.cf-summary b {
+  display: block;
+  margin-bottom: 5px;
+  font: 700 13px/1.35 var(--sans);
+  color: #8f1a13;
+}
+
+.cf-summary ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+
+.cf-summary li a {
+  font: 500 12.5px/1.45 var(--sans);
+  color: #8f1a13;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.cf-summary li a:hover {
+  color: var(--ink);
+}
+
+.cf-summary:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.cf-privacy {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.cf-privacy a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--orange);
+  text-underline-offset: 2px;
+}
+
+.cf-privacy a:hover {
+  color: var(--orange);
 }
 
 .cf-hp {
@@ -854,6 +972,10 @@ code {
     letter-spacing: 0.06em;
   }
 
+  .nav-links .nav-opt {
+    display: none;
+  }
+
   .socials-section {
     padding-top: 58px;
   }
@@ -909,6 +1031,12 @@ code {
   .cf-row {
     grid-template-columns: 1fr;
     gap: 12px;
+  }
+
+  .cf-field input,
+  .cf-field select,
+  .cf-field textarea {
+    font-size: 16px;
   }
 
   .cf-actions .btn {

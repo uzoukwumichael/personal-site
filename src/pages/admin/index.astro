@@ -7,6 +7,7 @@ import { listMessages, unreadMessageCount } from '../../lib/server/messages';
 import { getAiProvider } from '../../lib/server/ai';
 import { hasEnv } from '../../lib/server/env';
 import { getNow, plainInline } from '../../lib/server/settings';
+import { getAnalyticsSummary } from '../../lib/server/analytics';
 import { formatMonthYear, timeAgo } from '../../lib/format';
 import { stripMarkdown, truncate } from '../../lib/server/markdown';
 
@@ -26,6 +27,20 @@ const nowHeading = plainInline(now.heading);
 
 const recentPosts = posts.slice(0, 5);
 const recentMessages = messages.slice(0, 4);
+
+// First-party, cookieless page counts (see src/lib/server/analytics.ts).
+const analytics = getAnalyticsSummary();
+const peakDay = analytics.daily.reduce((best, day) => (day.views > best.views ? day : best), analytics.daily[0] ?? { day: '', label: '', views: 0 });
+const maxDaily = Math.max(1, peakDay.views);
+const sinceLabel = analytics.since
+  ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(
+      new Date(`${analytics.since}T00:00:00Z`),
+    )
+  : '';
+const chartSummary =
+  analytics.last30 > 0
+    ? `Daily pageviews over the last 30 days: ${analytics.last30} views in total, busiest day ${peakDay.label} with ${peakDay.views}.`
+    : 'Daily pageviews over the last 30 days: no views recorded yet.';
 
 const statuses = [
   provider
@@ -101,6 +116,79 @@ const statuses = [
       <span class="l">Unread messages</span>
     </a>
   </div>
+
+  <section class="admin-card analytics-panel" aria-labelledby="dash-analytics" data-analytics>
+    <div class="admin-card-head">
+      <h2 id="dash-analytics">Pageviews</h2>
+      <span class="hint">
+        Cookieless · aggregate counts only{sinceLabel ? ` · counting since ${sinceLabel}` : ''}
+      </span>
+    </div>
+
+    <div class="an-stats">
+      <div class="an-stat">
+        <span class="n" data-analytics-today>{analytics.today}</span>
+        <span class="l">Today</span>
+      </div>
+      <div class="an-stat">
+        <span class="n" data-analytics-7>{analytics.last7}</span>
+        <span class="l">Last 7 days</span>
+      </div>
+      <div class="an-stat">
+        <span class="n" data-analytics-30>{analytics.last30}</span>
+        <span class="l">Last 30 days</span>
+      </div>
+      <div class="an-stat">
+        <span class="n" data-analytics-total>{analytics.total}</span>
+        <span class="l">All time</span>
+      </div>
+    </div>
+
+    <div class="an-chart-wrap">
+      <div class="an-chart" role="img" aria-label={chartSummary}>
+        {
+          analytics.daily.map((day) => (
+            <span
+              class:list={['an-bar', day.views === 0 && 'is-zero']}
+              style={`--h:${Math.round((day.views / maxDaily) * 100)}%`}
+              title={`${day.label}: ${day.views} ${day.views === 1 ? 'view' : 'views'}`}
+            >
+              <i />
+            </span>
+          ))
+        }
+      </div>
+      <div class="an-axis" aria-hidden="true">
+        <span>{analytics.daily[0]?.label}</span>
+        <span>Last 30 days</span>
+        <span>{analytics.daily[analytics.daily.length - 1]?.label}</span>
+      </div>
+    </div>
+
+    {
+      analytics.topPages.length > 0 ? (
+        <div class="an-top">
+          <div class="an-top-head">
+            <span>Top pages · last 30 days</span>
+            <span>Views</span>
+          </div>
+          <ul>
+            {analytics.topPages.map((page) => (
+              <li>
+                <span class="an-path">{page.label}</span>
+                <span class="an-views">{page.views.toLocaleString('en-US')}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : (
+        <p class="an-empty">
+          No pageviews yet. Visits to public pages show up here — admin pages, API calls and bots are
+          never counted, and no cookies or personal data are stored.
+        </p>
+      )
+    }
+  </section>
 
   <div class="dash-grid">
     <div class="dash-stack">

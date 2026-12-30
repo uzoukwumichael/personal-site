@@ -1,0 +1,222 @@
+---
+import LegalLayout from '../layouts/LegalLayout.astro';
+import { webPageGraph } from '../lib/schema';
+
+const origin = Astro.locals.origin;
+const title = 'Terms & Conditions — Uzoukwu Michael';
+const description =
+  'The terms for using this website in plain English: how essays and code may be quoted, acceptable use, third-party links, the limits of the site assistant and liability.';
+const summary =
+  'You are welcome to read, link to and quote this site. These terms explain what you may do with the work, what I ask of visitors, and where the limits lie — especially for essays that discuss markets and for the AI assistant.';
+---
+
+<LegalLayout
+  title={title}
+  description={description}
+  path="/terms/"
+  kicker="Terms & Conditions"
+  headingHtml="Terms, <em>without the fine print.</em>"
+  summary={summary}
+  updated="28 December 2026"
+  updatedIso="2026-12-28"
+  current="terms"
+  jsonLd={webPageGraph(origin, {
+    path: '/terms/',
+    name: title,
+    description,
+    type: 'WebPage',
+    includeBreadcrumb: 'Terms & Conditions',
+  })}
+>
+  <div class="legal-callout">
+    <b>The short version</b>
+    <ul>
+      <li>Read anything here for free. Quote briefly with credit and a link back — do not republish whole essays as your own.</li>
+      <li>Essays, market notes and project write-ups are general information, not investment, legal, tax or other professional advice.</li>
+      <li>Use the contact form and the assistant like a civil person. No spam, no abusive automation, no probing the admin area.</li>
+      <li>AI answers can be wrong. Check anything important before you act on it.</li>
+      <li>The site is provided as it is, and may change or disappear without notice.</li>
+    </ul>
+  </div>
+
+  <nav class="legal-toc" aria-label="On this page">
+    <b>On this page</b>
+    <ol>
+      <li><a href="#agreement">1. Using this site</a></li>
+      <li><a href="#about">2. What this site is</a></li>
+      <li><a href="#advice">3. No professional advice</a></li>
+      <li><a href="#ip">4. Content, quotes and code</a></li>
+      <li><a href="#acceptable">5. Acceptable use</a></li>
+      <li><a href="#links">6. Third-party links</a></li>
+      <li><a href="#assistant">7. Contact form and Ask assistant</a></li>
+      <li><a href="#availability">8. Availability and changes</a></li>
+      <li><a href="#liability">9. Limitation of liability</a></li>
+      <li><a href="#law">10. Governing law</a></li>
+      <li><a href="#changes">11. Changes to these terms</a></li>
+      <li><a href="#contact">12. Contact</a></li>
+    </ol>
+  </nav>
+
+  <h2 id="agreement">1. Using this site</h2>
+  <p>
+    This website is operated by <strong>Uzoukwu Michael</strong>, Imo State, Nigeria (“I”, “me”,
+    “my”). By browsing, reading, searching, using the assistant or sending a message through this
+    site, you agree to these Terms &amp; Conditions and to the
+    <a href="/privacy/">Privacy Policy</a>. If you do not agree, please do not use the site.
+  </p>
+  <p>
+    You must be at least 18 years old to send a message, submit a business enquiry or enter into
+    any conversation about working together.
+  </p>
+
+  <h2 id="about">2. What this site is</h2>
+  <p>
+    This is my personal website. It collects essays, field notes, project descriptions, market
+    observations, links and short updates. Opinions expressed here are mine in my personal
+    capacity, unless I say otherwise, and do not necessarily represent the views of any company,
+    client or partner I work with — including Nexus Intelligence, where I am founder and CEO.
+  </p>
+  <p>
+    Descriptions of products, pilots and features (for example HotelPulse, Kindling, Trudom or
+    Nexus Intelligence) describe work in progress or work as it stood at the time of writing. They
+    are not a binding offer, warranty or service commitment. Any pilot, partnership or consulting
+    work would be governed by a separate written agreement.
+  </p>
+
+  <h2 id="advice">3. No professional advice</h2>
+  <p>
+    Everything on this site is provided for general information and discussion only. Nothing here
+    is investment, financial, trading, legal, tax, accounting or other professional advice, and
+    nothing is a recommendation, solicitation or offer to buy or sell any security, product or
+    service.
+  </p>
+  <ul>
+    <li>Market notes, GTM hypotheses and “proof in numbers” reflect my own research, building experience and testing at a point in time — they are not survey data or a promise of results.</li>
+    <li>Figures about projects, tests, audits and repositories are believed accurate when published but can go out of date. Verify anything you intend to rely on.</li>
+    <li>Before making a financial, legal or business decision, consult a qualified professional who knows your circumstances.</li>
+  </ul>
+
+  <h2 id="ip">4. Content, quotes and code</h2>
+  <p>
+    All essays, notes, photographs, illustrations, page designs, logos and other content on this
+    site are © Uzoukwu Michael unless stated otherwise. “Nexus Intelligence”, “HotelPulse”,
+    “Kindling”, “Trudom” and other product names are the names of their respective projects and
+    owners.
+  </p>
+  <p>You may, without asking:</p>
+  <ul>
+    <li>read, bookmark and share links to any public page;</li>
+    <li>quote a short extract (typically a few sentences, or a chart or screenshot with its caption) with clear attribution to Uzoukwu Michael and a link to the original page;</li>
+    <li>use the search and AI answer engines that respect <code>robots.txt</code> to index and answer questions about the public pages.</li>
+  </ul>
+  <p>You may not, without my written permission:</p>
+  <ul>
+    <li>republish whole essays or large parts of them, whether on another site, in a newsletter, in a paid product or under another author’s name;</li>
+    <li>sell, sublicense or redistribute the content or build a competing scraped copy of this site;</li>
+    <li>remove attribution, copyright notices or links, or alter quotes in a way that changes their meaning;</li>
+    <li>use my name, photo or logo in a way that suggests endorsement, partnership or affiliation that does not exist.</li>
+  </ul>
+  <p>
+    Short code snippets shown inside essays are provided as-is for learning. Full repositories on
+    <a href="https://github.com/uzoukwumichael" target="_blank" rel="noopener">GitHub</a> are
+    governed by the licence stated in each repository.
+  </p>
+
+  <h2 id="acceptable">5. Acceptable use</h2>
+  <p>To keep the site useful and safe, you agree not to:</p>
+  <ul>
+    <li>use the site for anything unlawful, fraudulent, defamatory, harassing or infringing;</li>
+    <li>send spam, unsolicited bulk sales pitches, phishing or malicious links through the contact form, or use it to impersonate someone else;</li>
+    <li>probe, scan, overload or attempt to bypass the security of the site or the admin area, or access accounts or data you are not authorised to access;</li>
+    <li>evade rate limits or use bots to submit messages, questions or requests at volume;</li>
+    <li>upload or transmit viruses, malware or anything designed to disrupt the site.</li>
+  </ul>
+  <p>
+    I may block requests, filter messages or restrict access where I reasonably believe these rules
+    are being broken. Security testing is welcome if it is good-faith, avoids data access or
+    disruption, and is reported to me privately first.
+  </p>
+
+  <h2 id="links">6. Third-party links</h2>
+  <p>
+    This site links to services I do not control — including LinkedIn, X, Instagram, WhatsApp,
+    GitHub, Resend-powered email delivery and other websites. Links are offered for convenience
+    and reading, not as endorsement. Their content, availability and privacy practices are their
+    own responsibility, and their terms and policies apply once you visit them.
+  </p>
+
+  <h2 id="assistant">7. Contact form and Ask assistant</h2>
+  <p>
+    Messages sent through the contact form are stored so I can reply, as described in the
+    <a href="/privacy/">Privacy Policy</a>. Messages are not a secure channel for secrets: nothing
+    you send is confidential or privileged, so please do not send passwords, payment details,
+    identity documents or commercially sensitive material.
+  </p>
+  <p>
+    The “Ask” assistant answers questions about this site using a built-in index, and — when an
+    AI provider is configured — an external language model (currently Groq or Google Gemini)
+    grounded in a summary of the site. That means:
+  </p>
+  <ul>
+    <li>answers can be incomplete, out of date or simply wrong, even when they sound confident;</li>
+    <li>AI provider outages, limits or configuration changes can change an answer or make the assistant fall back to a scripted reply;</li>
+    <li>the assistant does not give professional advice, does not make offers, and does not bind me to anything;</li>
+    <li>your use of provider services is also subject to their terms and policies.</li>
+  </ul>
+  <p>
+    Verify anything that matters and use the contact form or email if you need a real answer from me.
+  </p>
+
+  <h2 id="availability">8. Availability and changes</h2>
+  <p>
+    The site is provided “as is” and “as available”. It is a personal site run on a small
+    server, so I do not promise that it will always be available, error-free, virus-free or that
+    any page will stay at the same URL. I may edit, update, move or remove any content, feature or
+    page at any time — including essays, Signal posts, search, the assistant and this legal text —
+    without notice.
+  </p>
+
+  <h2 id="liability">9. Limitation of liability</h2>
+  <p>
+    To the fullest extent permitted by law, I will not be liable for any loss or damage that arises
+    from:
+  </p>
+  <ul>
+    <li>your use of, or inability to use, the site, the assistant or any content;</li>
+    <li>any reliance you place on essays, market notes, statistics, project descriptions or assistant answers;</li>
+    <li>any interruption, error, omission, security incident or data loss, even if I have been advised it might happen, where I have taken reasonable care;</li>
+    <li>the content, terms or availability of third-party sites.</li>
+  </ul>
+  <p>
+    Nothing in these terms excludes or limits liability that cannot lawfully be excluded or
+    limited, including liability for my fraud, or for death or personal injury caused by my
+    negligence. If applicable consumer law gives you rights that cannot be waived, nothing here
+    takes them away.
+  </p>
+
+  <h2 id="law">10. Governing law</h2>
+  <p>
+    These terms and any dispute or claim arising out of or in connection with them or the site are
+    governed by the laws of the Federal Republic of Nigeria, and the courts of Nigeria have
+    exclusive jurisdiction — except that if you are a consumer resident elsewhere with mandatory
+    local protections, those protections continue to apply.
+  </p>
+
+  <h2 id="changes">11. Changes to these terms</h2>
+  <p>
+    I may update these terms from time to time, for example when the site gains or loses a feature.
+    The “last updated” date at the top will always show the current version. Continuing to use the
+    site after an update means you accept the revised terms.
+  </p>
+
+  <h2 id="contact">12. Contact</h2>
+  <p>
+    Questions about these terms, permissions to reuse content, or anything else on this site:
+    email <a href="mailto:uzoukwumichael49@gmail.com">uzoukwumichael49@gmail.com</a> or use the
+    <a href="/#contact">contact form</a>.
+  </p>
+  <p class="legal-note">
+    These terms are written to be readable, not to be a maze. They are not legal advice to anyone
+    else.
+  </p>
+</LegalLayout>

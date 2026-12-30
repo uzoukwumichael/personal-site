@@ -83,6 +83,16 @@ export function getMedia(id: number): MediaRecord | null {
   return row ? mapMedia(row, usageFor(String(row.filename))) : null;
 }
 
+/** Look up an uploaded media row from its public URL (`/media/<filename>`). */
+export function getMediaByUrl(url: string | null | undefined): MediaRecord | null {
+  const raw = (url || '').trim();
+  if (!raw.startsWith('/media/')) return null;
+  const filename = path.basename(raw.split('?')[0]!.split('#')[0]!);
+  if (!filename) return null;
+  const row = getDb().prepare('SELECT * FROM media WHERE filename = ?').get(filename) as Row | undefined;
+  return row ? mapMedia(row, 0) : null;
+}
+
 export function countMedia(): number {
   const row = getDb().prepare('SELECT COUNT(*) AS c FROM media').get() as { c: number } | undefined;
   return Number(row?.c ?? 0);

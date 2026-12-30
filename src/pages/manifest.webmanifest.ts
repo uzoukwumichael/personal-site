@@ -24,6 +24,7 @@ export const GET: APIRoute = async () => {
     ],
     shortcuts: [
       { name: 'Writing', short_name: 'Writing', url: '/writing/', description: 'Essays and field notes', icons: [icon192] },
+      { name: 'Search', short_name: 'Search', url: '/search/', description: 'Search essays, projects and answers', icons: [icon192] },
       { name: 'Signal', short_name: 'Signal', url: '/signal/', description: 'Notes, pictures and clips', icons: [icon192] },
       { name: 'Ask', short_name: 'Ask', url: '/#ask', description: 'Ask the site assistant', icons: [icon192] },
     ],

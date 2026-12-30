@@ -1,0 +1,78 @@
+---
+import BaseLayout from './BaseLayout.astro';
+import '../styles/writing.css';
+import '../styles/legal.css';
+
+interface Props {
+  title: string;
+  description: string;
+  path: string;
+  kicker: string;
+  headingHtml: string;
+  summary: string;
+  updated: string;
+  updatedIso: string;
+  current: 'privacy' | 'terms';
+  jsonLd?: Record<string, unknown> | null;
+}
+
+const { title, description, path, kicker, headingHtml, summary, updated, updatedIso, current, jsonLd = null } = Astro.props;
+const other = current === 'privacy' ? { href: '/terms/', label: 'Terms & Conditions' } : { href: '/privacy/', label: 'Privacy Policy' };
+---
+
+<BaseLayout title={title} description={description} path={path} jsonLd={jsonLd} bodyClass="essay-body legal-body">
+  <div class="essay-sheet legal-sheet">
+    <header class="essay-bar">
+      <a class="brand" href="/" aria-label="Uzoukwu Michael — home">UM<span>.</span></a>
+      <nav class="essay-nav" aria-label="Page links">
+        <a href="/">Home</a>
+        <a href="/writing/">Writing</a>
+        <a class="secondary" href="/signal/">Signal</a>
+        <a class="secondary" href="/search/">Search</a>
+        <a href="/privacy/" aria-current={current === 'privacy' ? 'page' : undefined}>Privacy</a>
+        <a class="secondary" href="/terms/" aria-current={current === 'terms' ? 'page' : undefined}>Terms</a>
+      </nav>
+    </header>
+
+    <main id="main">
+      <article class="legal">
+        <header class="legal-head">
+          <div class="kicker">{kicker}</div>
+          <h1 set:html={headingHtml} />
+          <p class="legal-updated">
+            Last updated: <time datetime={updatedIso}>{updated}</time> · Written in plain English — the short version comes first.
+          </p>
+          <p class="legal-summary">{summary}</p>
+        </header>
+
+        <div class="legal-prose">
+          <slot />
+        </div>
+
+        <nav class="legal-foot" aria-label="Related pages">
+          <div class="legal-foot-col">
+            <b>Questions about this page?</b>
+            <span>Email <a href="mailto:uzoukwumichael49@gmail.com">uzoukwumichael49@gmail.com</a> or use the <a href="/#contact">contact form</a>.</span>
+          </div>
+          <div class="legal-foot-col">
+            <b>Related</b>
+            <span><a href={other.href}>{other.label}</a> · <a href="/search/">Search the site</a> · <a href="/writing/">Writing</a></span>
+          </div>
+        </nav>
+      </article>
+    </main>
+
+    <footer class="essay-bottom legal-bottom">
+      <span>© 2026 Uzoukwu Michael · Imo State, Nigeria</span>
+      <span class="essay-bottom-links">
+        <a href="/">Home</a>
+        <a href="/writing/">Writing</a>
+        <a href="/signal/">Signal</a>
+        <a href="/search/">Search</a>
+        <a href="/privacy/" aria-current={current === 'privacy' ? 'page' : undefined}>Privacy</a>
+        <a href="/terms/" aria-current={current === 'terms' ? 'page' : undefined}>Terms</a>
+        <a href="/rss.xml">RSS</a>
+      </span>
+    </footer>
+  </div>
+</BaseLayout>

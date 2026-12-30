@@ -15,7 +15,7 @@ export function GET(_context: APIContext) {
   const body = `/* Uzoukwu Michael — service worker (generated; version changes when content changes) */
 const VERSION = 'um-${version}';
 const OFFLINE_URL = '/offline/';
-const PRECACHE = ['/offline/', '/', '/writing/', '/signal/', '/manifest.webmanifest', '/favicon.svg', '/icons/icon-192.png', '/icons/icon-512.png'];
+const PRECACHE = ['/offline/', '/', '/writing/', '/signal/', '/search/', '/privacy/', '/terms/', '/manifest.webmanifest', '/favicon.svg', '/icons/icon-192.png', '/icons/icon-512.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

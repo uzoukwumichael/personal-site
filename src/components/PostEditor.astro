@@ -226,16 +226,23 @@ const tagsValue = post?.tags.join(', ') ?? '';
               <button class="admin-btn small ghost" type="button" data-cover-remove hidden={!post?.coverUrl}>Remove</button>
             </div>
             <div class="field">
-              <label for="post-cover-alt">Alt text</label>
-              <input
-                id="post-cover-alt"
-                name="coverAlt"
-                type="text"
-                maxlength="200"
-                placeholder="What is in the picture?"
-                value={post?.coverAlt ?? ''}
-                data-field="coverAlt"
-              />
+              <label for="post-cover-alt">
+                Alt text
+                <span class="opt">for screen readers</span>
+              </label>
+              <div class="alt-row">
+                <input
+                  id="post-cover-alt"
+                  name="coverAlt"
+                  type="text"
+                  maxlength="200"
+                  placeholder="What is in the picture?"
+                  value={post?.coverAlt ?? ''}
+                  data-field="coverAlt"
+                />
+                <button class="admin-btn small ghost" type="button" data-suggest-cover-alt title="Suggest alt text from the filename and title">Suggest</button>
+              </div>
+              <span class="hint">Say what matters in the picture in one short sentence. “Suggest” drafts one from the context — edit it before saving.</span>
             </div>
             <details class="admin-details">
               <summary>Or paste an image URL</summary>
@@ -319,7 +326,7 @@ const tagsValue = post?.tags.join(', ') ?? '';
 </AdminLayout>
 
 <script>
-  import { api, confirmAction, flash, toast } from '../scripts/admin';
+  import { api, clearFieldError, clearFieldErrors, confirmAction, flash, setFieldError, toast } from '../scripts/admin';
 
   type SavedPost = {
     id: number;
@@ -348,6 +355,7 @@ const tagsValue = post?.tags.join(', ') ?? '';
   const coverThumb = document.querySelector<HTMLElement>('[data-cover-thumb]')!;
   const coverUploadBtn = document.querySelector<HTMLButtonElement>('[data-cover-upload]')!;
   const coverRemoveBtn = document.querySelector<HTMLButtonElement>('[data-cover-remove]')!;
+  const coverSuggestBtn = document.querySelector<HTMLButtonElement>('[data-suggest-cover-alt]');
   const kickerInput = document.getElementById('post-kicker') as HTMLInputElement;
   const slugInput = document.getElementById('post-slug') as HTMLInputElement;
   const slugHint = document.querySelector<HTMLElement>('[data-slug-hint]')!;
@@ -366,6 +374,7 @@ const tagsValue = post?.tags.join(', ') ?? '';
 
   let dirty = false;
   let saving = false;
+  let coverMediaId: number | null = null;
   let activeTab: 'write' | 'preview' = 'write';
   let previewToken = 0;
   let savedStatus: 'draft' | 'published' = statusSelect.value === 'published' ? 'published' : 'draft';
@@ -488,6 +497,10 @@ const tagsValue = post?.tags.join(', ') ?? '';
     updateCounters();
     updateSlugHint();
     refreshDirty();
+    // Once a flagged field is fixed, clear its inline message straight away.
+    if (titleInput.getAttribute('aria-invalid') === 'true' && titleInput.value.trim().length >= 2) clearFieldError(titleInput);
+    if (standfirstInput.getAttribute('aria-invalid') === 'true' && standfirstInput.value.trim().length >= 10) clearFieldError(standfirstInput);
+    if (bodyInput.getAttribute('aria-invalid') === 'true' && bodyInput.value.trim().length >= 100) clearFieldError(bodyInput);
   }
 
   form.addEventListener('input', (event) => {
@@ -666,8 +679,36 @@ const tagsValue = post?.tags.join(', ') ?? '';
 
   coverRemoveBtn.addEventListener('click', () => {
     coverUrlInput.value = '';
+    coverMediaId = null;
     updateCoverThumb();
     refreshDirty();
+  });
+
+  coverSuggestBtn?.addEventListener('click', async () => {
+    coverSuggestBtn.disabled = true;
+    const label = coverSuggestBtn.textContent;
+    coverSuggestBtn.textContent = 'Thinking…';
+    try {
+      const result = await api<{ suggestion: string }>('/api/admin/alt-text', {
+        json: {
+          mediaId: coverMediaId ?? undefined,
+          filename: coverUrlInput.value.trim() || undefined,
+          context: [titleInput.value.trim(), standfirstInput.value.trim()].filter(Boolean).join(' — '),
+          kind: 'image',
+        },
+      });
+      if (result.suggestion) {
+        coverAltInput.value = result.suggestion;
+        refreshDirty();
+        coverAltInput.focus();
+        coverAltInput.select();
+      }
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'Could not suggest alt text.', 'error');
+    } finally {
+      coverSuggestBtn.disabled = false;
+      coverSuggestBtn.textContent = label;
+    }
   });
 
   coverFile.addEventListener('change', async () => {
@@ -687,11 +728,12 @@ const tagsValue = post?.tags.join(', ') ?? '';
     coverUploadBtn.disabled = true;
     coverUploadBtn.textContent = 'Uploading…';
     try {
-      const result = await api<{ media: { url: string; width: number | null; height: number | null } }>(
+      const result = await api<{ media: { id?: number; url: string; width: number | null; height: number | null } }>(
         '/api/admin/upload',
         { method: 'POST', body: data },
       );
       coverUrlInput.value = result.media.url;
+      coverMediaId = typeof result.media.id === 'number' ? result.media.id : null;
       updateCoverThumb();
       refreshDirty();
       toast('Cover uploaded. Save the post to keep it.', 'ok');
@@ -718,23 +760,36 @@ const tagsValue = post?.tags.join(', ') ?? '';
     if (saving) return;
     const payload = serialize();
 
-    if (payload.title.length < 2) {
-      toast('Give the post a title first (at least 2 characters).', 'error');
+    // Show every problem inline at once, but keep the toast focused on the
+    // first one so nothing changes for keyboard or quick-save users.
+    const titleError = payload.title.length < 2 ? 'Give the post a title first (at least 2 characters).' : '';
+    const standfirstError =
+      payload.status === 'published' && payload.standfirst.length < 10
+        ? 'Add a standfirst of at least 10 characters before publishing.'
+        : '';
+    const bodyError =
+      payload.status === 'published' && payload.body.trim().length < 100
+        ? 'Write at least a few paragraphs (100+ characters) before publishing.'
+        : '';
+    clearFieldErrors(form);
+    setFieldError(titleInput, titleError);
+    setFieldError(standfirstInput, standfirstError);
+    setFieldError(bodyInput, bodyError);
+    if (titleError) {
+      toast(titleError, 'error');
       titleInput.focus();
       return;
     }
-    if (payload.status === 'published') {
-      if (payload.standfirst.length < 10) {
-        toast('Add a standfirst of at least 10 characters before publishing.', 'error');
-        standfirstInput.focus();
-        return;
-      }
-      if (payload.body.trim().length < 100) {
-        toast('Write at least a few paragraphs (100+ characters) before publishing.', 'error');
-        if (activeTab !== 'write') setTab('write');
-        bodyInput.focus();
-        return;
-      }
+    if (standfirstError) {
+      toast(standfirstError, 'error');
+      standfirstInput.focus();
+      return;
+    }
+    if (bodyError) {
+      toast(bodyError, 'error');
+      if (activeTab !== 'write') setTab('write');
+      bodyInput.focus();
+      return;
     }
 
     saving = true;

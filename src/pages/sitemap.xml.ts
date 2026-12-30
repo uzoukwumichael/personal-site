@@ -3,6 +3,7 @@ import { listPublishedPosts } from '../lib/server/posts';
 import { listFeed } from '../lib/server/feed';
 import { getOrigin } from '../lib/server/origin';
 import { escapeHtml } from '../lib/server/http';
+import { site } from '../data/site';
 
 function xmlUrl(loc: string, lastmod: string, changefreq: string, priority: string): string {
   return `  <url>\n    <loc>${escapeHtml(loc)}</loc>\n    <lastmod>${escapeHtml(lastmod)}</lastmod>\n    <changefreq>${changefreq}</changefreq>\n    <priority>${priority}</priority>\n  </url>`;
@@ -22,6 +23,9 @@ export function GET(context: APIContext) {
     xmlUrl(`${origin}/`, newest, 'daily', '1.0'),
     xmlUrl(`${origin}/writing/`, posts[0]?.updatedAt ?? newest, 'weekly', '0.9'),
     xmlUrl(`${origin}/signal/`, feed[0]?.updatedAt ?? newest, 'daily', '0.7'),
+    xmlUrl(`${origin}/search/`, posts[0]?.updatedAt ?? newest, 'weekly', '0.6'),
+    xmlUrl(`${origin}/privacy/`, site.updatedIso, 'yearly', '0.3'),
+    xmlUrl(`${origin}/terms/`, site.updatedIso, 'yearly', '0.3'),
   ];
 
   for (const post of posts) {

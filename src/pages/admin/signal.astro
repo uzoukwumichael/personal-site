@@ -70,13 +70,22 @@ const bodyPlaceholder = (k: string) =>
             <input type="hidden" name="mediaWidth" value={editing?.mediaWidth ?? ''} data-media="width" />
             <input type="hidden" name="mediaHeight" value={editing?.mediaHeight ?? ''} data-media="height" />
 
-            <div class="drop-zone" data-drop-zone tabindex="0" role="button" aria-label="Upload a photo or video">
+            <div
+              class="drop-zone"
+              id="signal-media"
+              data-drop-zone
+              tabindex="0"
+              role="button"
+              aria-label="Upload a photo or video"
+              aria-describedby="signal-media-error"
+            >
               <input type="file" id="signalFile" data-signal-file tabindex="-1" />
               <b data-media-label>{kind === 'video' ? 'Add a video clip' : 'Add a photo'}</b>
               <span data-media-help>
                 Drop a file here, or click to choose. Photos: JPG, PNG, WebP, GIF, AVIF (15 MB max). Videos: MP4 or WebM (150 MB max).
               </span>
             </div>
+            <p class="field-error" id="signal-media-error" data-admin-error="signal-media" role="alert" hidden></p>
 
             <div class="media-selected" data-media-selected hidden>
               <div class="media-preview" data-media-preview></div>
@@ -85,15 +94,22 @@ const bodyPlaceholder = (k: string) =>
 
             <div class="field">
               <label for="signal-alt">Alt text / description <span class="opt">optional but recommended</span></label>
-              <input
-                id="signal-alt"
-                name="mediaAlt"
-                type="text"
-                maxlength="240"
-                placeholder="Describe what is in the picture or clip for screen readers and search."
-                value={editing?.mediaAlt ?? ''}
-                data-field="mediaAlt"
-              />
+              <div class="alt-row">
+                <input
+                  id="signal-alt"
+                  name="mediaAlt"
+                  type="text"
+                  maxlength="240"
+                  placeholder="Describe what is in the picture or clip for screen readers and search."
+                  value={editing?.mediaAlt ?? ''}
+                  data-field="mediaAlt"
+                />
+                <button class="admin-btn small ghost" type="button" data-suggest-alt title="Suggest alt text from the file name and caption">Suggest</button>
+              </div>
+              <span class="hint">
+                Say what is in the picture or clip in one short sentence. “Suggest” drafts one from the file name
+                and caption — edit it before posting.
+              </span>
             </div>
           </div>
 
@@ -109,7 +125,9 @@ const bodyPlaceholder = (k: string) =>
               maxlength="1500"
               placeholder={bodyPlaceholder(kind)}
               data-field="signalBody"
+              aria-describedby="signal-body-error"
             >{editing?.body ?? ''}</textarea>
+            <p class="field-error" id="signal-body-error" data-admin-error="signal-body" role="alert" hidden></p>
           </div>
 
           <div class="form-grid">
@@ -261,7 +279,7 @@ const bodyPlaceholder = (k: string) =>
 </AdminLayout>
 
 <script>
-  import { api, confirmAction, flash, toast } from '../../scripts/admin';
+  import { api, clearFieldErrors, clearFieldError, confirmAction, flash, setFieldError, toast } from '../../scripts/admin';
 
   type MediaKind = 'image' | 'video';
   type SignalMedia = {
@@ -287,6 +305,7 @@ const bodyPlaceholder = (k: string) =>
   const bodyInput = document.getElementById('signal-body') as HTMLTextAreaElement;
   const bodyLabel = form.querySelector<HTMLElement>('[data-body-label]')!;
   const altInput = document.getElementById('signal-alt') as HTMLInputElement;
+  const suggestBtn = form.querySelector<HTMLButtonElement>('[data-suggest-alt]');
   const saveBtn = form.querySelector<HTMLButtonElement>('[data-signal-save]')!;
   const hiddenUrl = form.querySelector<HTMLInputElement>('[data-media="url"]')!;
   const hiddenType = form.querySelector<HTMLInputElement>('[data-media="type"]')!;
@@ -305,6 +324,8 @@ const bodyPlaceholder = (k: string) =>
         kind: hiddenType.value.startsWith('video/') ? 'video' : 'image',
       }
     : null;
+  let mediaId: number | null = null;
+  let mediaName = '';
   let uploading = false;
 
   function selectedKind(): 'note' | 'image' | 'video' {
@@ -356,6 +377,8 @@ const bodyPlaceholder = (k: string) =>
   function syncKind() {
     const kind = selectedKind();
     mediaFields.hidden = kind === 'note';
+    clearFieldError(bodyInput);
+    clearFieldError(dropZone);
     if (kind === 'image') {
       mediaLabel.textContent = 'Add a photo';
       mediaHelp.textContent =
@@ -414,7 +437,16 @@ const bodyPlaceholder = (k: string) =>
       const data = new FormData();
       data.append('file', file);
       const result = await api<{
-        media: { url: string; mime: string; width: number | null; height: number | null; kind: MediaKind };
+        media: {
+          id: number;
+          url: string;
+          mime: string;
+          width: number | null;
+          height: number | null;
+          kind: MediaKind;
+          filename: string;
+          originalName: string | null;
+        };
       }>('/api/admin/upload', { method: 'POST', body: data });
       if (result.media.kind !== kind) {
         toast(`Uploaded as a ${result.media.kind}, but the post type is ${kind === 'image' ? 'Photo' : 'Clip'}. Switch the type to match.`, 'error');
@@ -426,6 +458,9 @@ const bodyPlaceholder = (k: string) =>
         height: result.media.height,
         kind: result.media.kind,
       };
+      mediaId = typeof result.media.id === 'number' ? result.media.id : null;
+      mediaName = result.media.originalName || result.media.filename || '';
+      clearFieldError(dropZone);
       renderMedia();
       toast('Uploaded and added to the media library.', 'ok');
     } catch (error) {
@@ -470,7 +505,44 @@ const bodyPlaceholder = (k: string) =>
     counterEl.textContent = `${len} / ${max}`;
     counterEl.classList.toggle('is-over', len > max);
   }
-  bodyInput.addEventListener('input', updateCounter);
+  bodyInput.addEventListener('input', () => {
+    updateCounter();
+    if (bodyInput.getAttribute('aria-invalid') === 'true' && (selectedKind() !== 'note' || bodyInput.value.trim().length >= 2)) {
+      clearFieldError(bodyInput);
+    }
+  });
+
+  suggestBtn?.addEventListener('click', async () => {
+    if (suggestBtn.disabled) return;
+    suggestBtn.disabled = true;
+    const label = suggestBtn.textContent;
+    suggestBtn.textContent = 'Thinking…';
+    try {
+      const kind = selectedKind();
+      const result = await api<{ suggestion: string }>('/api/admin/alt-text', {
+        json: {
+          mediaId: mediaId ?? undefined,
+          filename: mediaName || media?.url.split('/').pop() || undefined,
+          context: bodyInput.value.trim() || undefined,
+          kind: kind === 'video' ? 'video' : 'image',
+        },
+      });
+      if (result.suggestion) {
+        altInput.value = result.suggestion;
+        if (media?.kind === 'image') {
+          const img = mediaPreview.querySelector('img');
+          if (img) img.alt = result.suggestion;
+        }
+        altInput.focus();
+        altInput.select();
+      }
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'Could not suggest alt text.', 'error');
+    } finally {
+      suggestBtn.disabled = false;
+      suggestBtn.textContent = label;
+    }
+  });
 
   // Submit
   function setBusy(busy: boolean) {
@@ -486,13 +558,19 @@ const bodyPlaceholder = (k: string) =>
     }
     const kind = selectedKind();
     const body = bodyInput.value.trim();
-    if (kind === 'note' && body.length < 2) {
-      toast('Write something before posting.', 'error');
+    const bodyError = kind === 'note' && body.length < 2 ? 'Write something before posting.' : '';
+    const mediaError = kind !== 'note' && !media?.url ? (kind === 'video' ? 'Upload a video clip first.' : 'Upload a photo first.') : '';
+    clearFieldErrors(form);
+    setFieldError(bodyInput, bodyError);
+    setFieldError(dropZone, mediaError);
+    if (bodyError) {
+      toast(bodyError, 'error');
       bodyInput.focus();
       return;
     }
-    if (kind !== 'note' && !media?.url) {
-      toast(kind === 'video' ? 'Upload a video clip first.' : 'Upload a photo first.', 'error');
+    if (mediaError) {
+      toast(mediaError, 'error');
+      dropZone.focus();
       return;
     }
 

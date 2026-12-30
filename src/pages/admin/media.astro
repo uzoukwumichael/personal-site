@@ -81,6 +81,7 @@ const fmtSize = (bytes: number) => {
                   placeholder="Alt text…"
                   data-alt-input
                 />
+                <button class="admin-btn small ghost" type="button" data-suggest-media-alt title="Suggest alt text from the file name">Suggest</button>
                 <button class="admin-btn small" type="button" data-save-alt>Save</button>
               </div>
               <div class="media-actions">
@@ -183,6 +184,7 @@ const fmtSize = (bytes: number) => {
           <div class="media-alt">
             <label class="sr-only" for="media-alt-${m.id}">Alt text for ${esc(name)}</label>
             <input id="media-alt-${m.id}" type="text" maxlength="240" value="${esc(m.alt)}" placeholder="Alt text…" data-alt-input />
+            <button class="admin-btn small ghost" type="button" data-suggest-media-alt title="Suggest alt text from the file name">Suggest</button>
             <button class="admin-btn small" type="button" data-save-alt>Save</button>
           </div>
           <div class="media-actions">
@@ -288,6 +290,31 @@ const fmtSize = (bytes: number) => {
     const id = card.dataset.mediaId;
     const url = card.dataset.url || '';
     const filename = card.dataset.filename || 'file';
+
+    // Suggest alt text from the file name (deterministic, no external service)
+    const suggestAlt = target.closest<HTMLButtonElement>('[data-suggest-media-alt]');
+    if (suggestAlt && id) {
+      const input = card.querySelector<HTMLInputElement>('[data-alt-input]');
+      if (!input) return;
+      suggestAlt.disabled = true;
+      const label = suggestAlt.textContent;
+      suggestAlt.textContent = '…';
+      try {
+        const result = await api<{ suggestion: string }>('/api/admin/alt-text', { json: { mediaId: Number(id) } });
+        if (result.suggestion) {
+          input.value = result.suggestion;
+          input.focus();
+          input.select();
+          toast('Alt text suggested — edit it if needed, then Save.', 'ok');
+        }
+      } catch (error) {
+        toast(error instanceof Error ? error.message : 'Could not suggest alt text.', 'error');
+      } finally {
+        suggestAlt.disabled = false;
+        suggestAlt.textContent = label;
+      }
+      return;
+    }
 
     // Save alt text
     const saveAlt = target.closest<HTMLButtonElement>('[data-save-alt]');

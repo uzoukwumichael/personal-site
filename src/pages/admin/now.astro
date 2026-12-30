@@ -60,7 +60,9 @@ const decodeEntities = (value: string) =>
                 maxlength="160"
                 value={decodeEntities(now.heading)}
                 placeholder="What has your attention this month?"
+                aria-describedby="now-heading-error"
               />
+              <p class="field-error" id="now-heading-error" data-admin-error="now-heading" role="alert" hidden></p>
               <span class="hint">
                 One sentence. Wrap words in <code>&lt;em&gt;…&lt;/em&gt;</code> to highlight them in lime, like
                 <code>&lt;em&gt;focus.&lt;/em&gt;</code> Other HTML is shown as plain text.
@@ -72,12 +74,19 @@ const decodeEntities = (value: string) =>
                 Paragraph
                 <span class="char-count" data-now-counter="paragraph" data-max="700">0 / 700</span>
               </label>
-              <textarea id="now-paragraph" rows="6" maxlength="700" placeholder="Two or three honest sentences about what you are doing now.">{now.paragraph}</textarea>
+              <textarea
+                id="now-paragraph"
+                rows="6"
+                maxlength="700"
+                placeholder="Two or three honest sentences about what you are doing now."
+                aria-describedby="now-paragraph-error"
+              >{now.paragraph}</textarea>
+              <p class="field-error" id="now-paragraph-error" data-admin-error="now-paragraph" role="alert" hidden></p>
             </div>
 
             <div class="field">
               <span class="label">Facts <span class="opt" data-fact-count></span></span>
-              <div class="fact-rows" data-fact-rows>
+              <div class="fact-rows" id="now-facts" data-fact-rows aria-describedby="now-facts-error">
                 {
                   now.facts.map((fact) => (
                     <div class="fact-row" data-fact-row>
@@ -88,6 +97,7 @@ const decodeEntities = (value: string) =>
                   ))
                 }
               </div>
+              <p class="field-error" id="now-facts-error" data-admin-error="now-facts" role="alert" hidden></p>
               <div>
                 <button class="admin-btn small" type="button" data-add-fact>+ Add fact</button>
               </div>
@@ -148,7 +158,7 @@ const decodeEntities = (value: string) =>
 </AdminLayout>
 
 <script>
-  import { api, toast } from '../../scripts/admin';
+  import { api, clearFieldError, clearFieldErrors, setFieldError, toast } from '../../scripts/admin';
 
   type NowPayload = {
     kicker: string;
@@ -202,6 +212,23 @@ const decodeEntities = (value: string) =>
         value: row.querySelector<HTMLInputElement>('[data-fact-value]')?.value.trim() ?? '',
       }))
       .filter((fact) => fact.label && fact.value);
+  }
+
+  /** Rows where only half of the label/value pair is filled in. */
+  function incompleteRows(): { row: HTMLElement; labelInput: HTMLInputElement | null; valueInput: HTMLInputElement | null }[] {
+    return rows()
+      .map((row) => {
+        const labelInput = row.querySelector<HTMLInputElement>('[data-fact-label]');
+        const valueInput = row.querySelector<HTMLInputElement>('[data-fact-value]');
+        const label = labelInput?.value.trim() ?? '';
+        const value = valueInput?.value.trim() ?? '';
+        return { row, labelInput, valueInput, half: Boolean(label) !== Boolean(value) };
+      })
+      .filter((entry) => entry.half);
+  }
+
+  function clearFactMarks() {
+    factRows.querySelectorAll<HTMLInputElement>('[aria-invalid="true"]').forEach((input) => input.removeAttribute('aria-invalid'));
   }
 
   function buildPayload(): NowPayload {
@@ -306,10 +333,32 @@ const decodeEntities = (value: string) =>
 
   form.addEventListener('input', onChanged);
 
+  // Clear an inline message as soon as its field is fixed.
+  headingInput.addEventListener('input', () => {
+    if (headingInput.getAttribute('aria-invalid') === 'true' && headingInput.value.trim()) clearFieldError(headingInput);
+  });
+  paragraphInput.addEventListener('input', () => {
+    if (paragraphInput.getAttribute('aria-invalid') === 'true' && paragraphInput.value.trim()) clearFieldError(paragraphInput);
+  });
+  factRows.addEventListener('input', (event) => {
+    const input = (event.target as HTMLElement).closest('input');
+    if (input && (input.value.trim() || !incompleteRows().some((entry) => entry.labelInput === input || entry.valueInput === input))) {
+      input.removeAttribute('aria-invalid');
+    }
+    if (factRows.getAttribute('aria-invalid') === 'true') {
+      const waitingForMore = incompleteRows().length === 0 && collectFacts().length === 0;
+      if (!waitingForMore) {
+        clearFactMarks();
+        clearFieldError(factRows);
+      }
+    }
+  });
+
   addFactBtn.addEventListener('click', () => {
     if (rows().length >= MAX_FACTS) return;
     const row = createFactRow();
     factRows.appendChild(row);
+    clearFieldError(factRows);
     syncFactControls();
     updatePreview();
     refreshState();
@@ -322,6 +371,8 @@ const decodeEntities = (value: string) =>
     const all = rows();
     if (all.length <= 1) return;
     btn.closest('[data-fact-row]')?.remove();
+    clearFactMarks();
+    clearFieldError(factRows);
     syncFactControls();
     onChanged();
   });
@@ -332,27 +383,44 @@ const decodeEntities = (value: string) =>
     if (saving) return;
     const payload = buildPayload();
 
-    if (!payload.heading) {
-      toast('Add a heading for the Now section.', 'error');
+    const headingError = !payload.heading ? 'Add a heading for the Now section.' : '';
+    const paragraphError = !payload.paragraph ? 'Add a short paragraph for the Now section.' : '';
+    const incomplete = incompleteRows();
+    const factsError =
+      incomplete.length > 0
+        ? 'One of the facts is missing its label or value. Fill both, or remove the row.'
+        : payload.facts.length < 1
+          ? 'Keep at least one complete fact (label and value).'
+          : '';
+    clearFieldErrors(form);
+    setFieldError(headingInput, headingError);
+    setFieldError(paragraphInput, paragraphError);
+    setFieldError(factRows, factsError);
+    if (incomplete.length > 0) {
+      // Point at the exact half-filled inputs so the row is easy to find.
+      for (const entry of incomplete) {
+        for (const input of [entry.labelInput, entry.valueInput]) {
+          if (input && !input.value.trim()) {
+            input.setAttribute('aria-invalid', 'true');
+            input.setAttribute('aria-describedby', 'now-facts-error');
+          }
+        }
+      }
+    }
+    if (headingError) {
+      toast(headingError, 'error');
       headingInput.focus();
       return;
     }
-    if (!payload.paragraph) {
-      toast('Add a short paragraph for the Now section.', 'error');
+    if (paragraphError) {
+      toast(paragraphError, 'error');
       paragraphInput.focus();
       return;
     }
-    const incomplete = rows().some((row) => {
-      const label = row.querySelector<HTMLInputElement>('[data-fact-label]')?.value.trim() ?? '';
-      const value = row.querySelector<HTMLInputElement>('[data-fact-value]')?.value.trim() ?? '';
-      return Boolean(label) !== Boolean(value);
-    });
-    if (incomplete) {
-      toast('One of the facts is missing its label or value. Fill both, or remove the row.', 'error');
-      return;
-    }
-    if (payload.facts.length < 1) {
-      toast('Keep at least one complete fact (label and value).', 'error');
+    if (factsError) {
+      toast(factsError, 'error');
+      const firstBad = incomplete[0];
+      (firstBad?.labelInput?.value.trim() ? firstBad.valueInput : firstBad?.labelInput)?.focus();
       return;
     }
 

@@ -8,17 +8,41 @@ interface Props {
   description: string;
   path: string;
   onHome?: boolean;
-  active?: 'writing' | 'signal';
+  active?: 'writing' | 'signal' | 'search';
   jsonLd?: Record<string, unknown> | null;
   ogImage?: string;
   ogImageAlt?: string;
+  ogImageWidth?: number;
+  ogImageHeight?: number;
   noindex?: boolean;
 }
 
-const { title, description, path, onHome = false, active, jsonLd = null, ogImage, ogImageAlt, noindex = false } = Astro.props;
+const {
+  title,
+  description,
+  path,
+  onHome = false,
+  active,
+  jsonLd = null,
+  ogImage,
+  ogImageAlt,
+  ogImageWidth,
+  ogImageHeight,
+  noindex = false,
+} = Astro.props;
 ---
 
-<BaseLayout title={title} description={description} path={path} jsonLd={jsonLd} ogImage={ogImage} ogImageAlt={ogImageAlt} noindex={noindex}>
+<BaseLayout
+  title={title}
+  description={description}
+  path={path}
+  jsonLd={jsonLd}
+  ogImage={ogImage}
+  ogImageAlt={ogImageAlt}
+  ogImageWidth={ogImageWidth}
+  ogImageHeight={ogImageHeight}
+  noindex={noindex}
+>
   <div class="sheet">
     <Header onHome={onHome} active={active} />
     <main id="main">

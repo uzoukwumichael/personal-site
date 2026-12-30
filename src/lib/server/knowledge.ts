@@ -4,6 +4,7 @@ import { listPublishedPosts } from './posts';
 import { formatFullDate } from '../format';
 import { stripMarkdown, truncate } from './markdown';
 import { getNow, plainInline } from './settings';
+import { expandTokens, tokenize } from './search';
 
 /** Everything the site assistant is allowed to know, as compact plain text. */
 export function buildSiteKnowledge(): string {
@@ -94,29 +95,24 @@ SITE NOTES
 ${buildSiteKnowledge()}`;
 }
 
-const STOP_WORDS = new Set([
-  'the', 'a', 'an', 'is', 'are', 'was', 'were', 'be', 'been', 'being', 'am', 'do', 'does', 'did', 'you', 'your', 'yours',
-  'what', 'how', 'who', 'why', 'when', 'where', 'which', 'to', 'of', 'and', 'in', 'on', 'for', 'with', 'can', 'could',
-  'would', 'should', 'will', 'i', 'me', 'my', 'mine', 'about', 'it', 'this', 'that', 'these', 'those', 'have', 'has',
-  'had', 'from', 'at', 'by', 'as', 'or', 'if', 'not', 'but', 'so', 'just', 'tell', 'know', 'more', 'any', 'there',
-  'their', 'they', 'them', 'he', 'his', 'him', 'she', 'her', 'we', 'us', 'our', 'please', 'really', 'actually',
-]);
+const tokens = tokenize;
 
-function tokens(input: string): string[] {
-  return input
-    .toLowerCase()
-    .replace(/[^a-z0-9\s+#-]/g, ' ')
-    .split(/\s+/)
-    .map((t) => t.replace(/^[-#]+|[-#]+$/g, ''))
-    .filter((t) => t.length >= 2 && !STOP_WORDS.has(t));
-}
-
+/**
+ * Shared retrieval with /search/: direct token overlap counts fully, while
+ * curated synonym expansions count at half weight so "where is your hotel
+ * product?" can still find HotelPulse in the scripted fallback.
+ */
 function overlapScore(question: string[], candidate: string): number {
   const set = new Set(tokens(candidate));
   if (!set.size) return 0;
+  const direct = new Set(question);
   let score = 0;
   for (const t of question) {
     if (set.has(t)) score += t.length >= 5 ? 2 : 1;
+  }
+  for (const t of expandTokens(question)) {
+    if (direct.has(t) || !set.has(t)) continue;
+    score += t.length >= 5 ? 0.8 : 0.4;
   }
   return score;
 }
@@ -168,6 +164,29 @@ export function scriptedAnswer(question: string): ScriptedAnswer {
   if (/(gtm|go.to.market|distribution|sell|selling|pricing|channel|market research)/i.test(qLower)) {
     const gtmQ = askQuestions[1];
     candidates.push({ score: 7, key: 'gtm', answer: `${gtmQ.answer} [Read the full GTM field notes](/writing/what-i-mean-when-i-say-gtm-research/).` });
+  }
+  if (/(privacy|cookies?|track(ing|ers?)?|my data|analytics)/i.test(qLower)) {
+    candidates.push({
+      score: 7,
+      key: 'privacy',
+      answer:
+        'This site sets no advertising or analytics cookies and runs no third-party trackers. It counts page views in aggregate without storing your IP address or a cookie. If you send a contact message, your name, email, topic, message and a one-way hash of your IP are stored so Uzoukwu can reply. Read the privacy policy at /privacy/.',
+    });
+  }
+  if (/(terms|conditions|legal|liability|copyright)/i.test(qLower)) {
+    candidates.push({
+      score: 7,
+      key: 'terms',
+      answer:
+        'The short version: essays and code samples are Uzoukwu’s work unless stated otherwise, you may quote briefly with attribution and a link, and nothing on the site is professional advice. Read the terms at /terms/.',
+    });
+  }
+  if (/(search|find something|look up)/i.test(qLower)) {
+    candidates.push({
+      score: 6,
+      key: 'search',
+      answer: 'Use the site search at /search/ to look across essays, Signal posts, projects, GTM notes and straight answers.',
+    });
   }
 
   candidates.sort((a, b) => b.score - a.score);

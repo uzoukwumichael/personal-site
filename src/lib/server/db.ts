@@ -76,6 +76,17 @@ function migrate(db: DatabaseSync): void {
       key TEXT PRIMARY KEY,
       value TEXT NOT NULL
     );
+
+    -- Cookieless, first-party aggregate page views. No IP addresses, no
+    -- cookies, no user identifiers: just how many times a public path was
+    -- viewed on a given day (Africa/Lagos).
+    CREATE TABLE IF NOT EXISTS pageviews (
+      path TEXT NOT NULL,
+      day TEXT NOT NULL,
+      views INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (path, day)
+    );
+    CREATE INDEX IF NOT EXISTS idx_pageviews_day ON pageviews (day);
   `);
 }
 
