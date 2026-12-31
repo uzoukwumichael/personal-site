@@ -38,10 +38,10 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Set up QEMU (for the arm64 build used by Oracle Always Free)
-        uses: docker/setup-qemu-action@v3
+        uses: docker/setup-qemu-action@v4
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       - name: Build image for linux/amd64
         run: docker buildx build --platform linux/amd64 -t personal-site:ci-amd64 --load .
