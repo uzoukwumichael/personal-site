@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
-import { getAiProvider, sanitizeHistory, streamAiAnswer } from '../../lib/server/ai';
+import { getAiProviders, sanitizeHistory, streamAiAnswer } from '../../lib/server/ai';
 import { getClientIp, json, rateLimit, readJson, str } from '../../lib/server/http';
-import { scriptedAnswer } from '../../lib/server/knowledge';
+import { assistantSources, scriptedAnswer } from '../../lib/server/knowledge';
 import { getOrigin } from '../../lib/server/origin';
 
 export const POST: APIRoute = async ({ request, clientAddress, url }) => {
@@ -23,7 +23,10 @@ export const POST: APIRoute = async ({ request, clientAddress, url }) => {
 
   const history = sanitizeHistory(body.history);
   const origin = getOrigin(url);
-  const provider = getAiProvider();
+  const hasProvider = getAiProviders().length > 0;
+  // Pages on this site that are relevant to the question; shown under the answer
+  // as "Sources on this site" and useful in both live-AI and index-fallback modes.
+  const sources = assistantSources(question, history);
   const encoder = new TextEncoder();
 
   const stream = new ReadableStream<Uint8Array>({
@@ -49,34 +52,40 @@ export const POST: APIRoute = async ({ request, clientAddress, url }) => {
 
       const sendScripted = (note?: string) => {
         const fb = scriptedAnswer(question);
-        send('meta', { mode: 'index', provider: 'Site index', matched: fb.matched, note: note ?? null });
+        send('meta', { mode: 'index', provider: 'Site index', matched: fb.matched, note: note ?? null, sources });
         const parts = fb.answer.split(/(\s+)/);
         for (let i = 0; i < parts.length; i += 7) send('token', { t: parts.slice(i, i + 7).join('') });
       };
 
-      if (!provider) {
+      if (!hasProvider) {
         sendScripted();
         send('done', {});
         close();
         return;
       }
 
-      send('meta', { mode: 'ai', provider: provider.label });
       let emitted = false;
       const signal = AbortSignal.any([request.signal, AbortSignal.timeout(28_000)]);
       try {
-        for await (const token of streamAiAnswer(question, history, origin, signal)) {
-          if (token) {
+        // meta is sent when a provider actually starts answering, so if Groq is
+        // rate-limited and Gemini takes over (or everything fails and the site
+        // index answers), the visitor is told which one replied.
+        for await (const event of streamAiAnswer(question, history, origin, signal)) {
+          if (event.type === 'meta') {
+            send('meta', { mode: 'ai', provider: event.provider.label, sources });
+          } else if (event.text) {
             emitted = true;
-            send('token', { t: token });
+            send('token', { t: event.text });
           }
         }
         if (!emitted) sendScripted('The AI returned an empty answer, so here is the site index answer instead.');
-      } catch {
+      } catch (error) {
         if (request.signal.aborted) {
           close();
           return;
         }
+        const reason = error instanceof Error ? error.message : 'unknown error';
+        console.warn(`[ask] AI provider failed: ${reason}`);
         if (!emitted) {
           sendScripted('The AI is quiet right now, so here is the site index answer instead.');
         } else {

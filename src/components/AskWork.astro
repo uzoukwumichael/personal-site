@@ -236,10 +236,11 @@ const noiseBars = [
       const answerEl = addMessage('assistant', '');
       answerEl.parentElement?.classList.add('is-streaming');
       let answer = '';
-      const state: { mode: 'ai' | 'index'; provider: string; note: string | null } = {
+      const state: { mode: 'ai' | 'index'; provider: string; note: string | null; sources: { title: string; url: string }[] } = {
         mode: 'index',
         provider: 'Site index',
         note: null,
+        sources: [],
       };
       let aborted = false;
 
@@ -275,6 +276,15 @@ const noiseBars = [
             state.mode = parsed.mode === 'ai' ? 'ai' : 'index';
             state.provider = typeof parsed.provider === 'string' ? parsed.provider : state.mode === 'ai' ? 'AI' : 'Site index';
             state.note = typeof parsed.note === 'string' ? parsed.note : null;
+            const rawSources = Array.isArray(parsed.sources) ? parsed.sources : [];
+            state.sources = rawSources
+              .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
+              .map((item) => ({
+                title: typeof item.title === 'string' ? item.title : '',
+                url: typeof item.url === 'string' && item.url.startsWith('/') && !item.url.startsWith('//') ? item.url : '',
+              }))
+              .filter((item) => item.title && item.url)
+              .slice(0, 3);
             setStatus(state.mode === 'ai' ? `Live · ${state.provider}` : 'Site index', 'thinking');
             if (modeEl) modeEl.textContent = state.mode === 'ai' ? `live · ${state.provider.toLowerCase()}` : 'site index';
           } else if (event === 'token' && typeof parsed.t === 'string') {
@@ -308,6 +318,24 @@ const noiseBars = [
           footnote.className = 'ask-footnote';
           footnote.textContent = state.note;
           answerEl.parentElement?.appendChild(footnote);
+        }
+        // Grounded sources: the pages on this site the question matched.
+        if (state.sources.length && answerEl.parentElement) {
+          const box = document.createElement('div');
+          box.className = 'ask-sources';
+          box.dataset.askSources = '';
+          const label = document.createElement('span');
+          label.className = 'ask-sources-label';
+          label.textContent = 'Sources on this site';
+          box.appendChild(label);
+          for (const src of state.sources) {
+            const link = document.createElement('a');
+            link.href = src.url;
+            link.textContent = src.title;
+            box.appendChild(link);
+          }
+          answerEl.parentElement.appendChild(box);
+          scrollLog();
         }
         history.push({ role: 'user', content: question });
         history.push({ role: 'assistant', content: answer.slice(0, 600) });
@@ -357,5 +385,20 @@ const noiseBars = [
         void ask(chip.dataset.question || chip.textContent || '', chip.dataset.answer);
       });
     });
+
+    // Deep links: /?ask=<question>#ask (used by essay and search pages) asks the
+    // question straight away, then cleans the URL so a reload does not re-ask.
+    const initialQuestion = new URLSearchParams(location.search).get('ask');
+    if (initialQuestion && initialQuestion.trim()) {
+      const question = initialQuestion.trim().slice(0, 400);
+      try {
+        window.history.replaceState(null, '', `${location.pathname}${location.hash}`);
+      } catch {
+        // History can be restricted in embedded views; asking still works.
+      }
+      if (location.hash === '#ask') root.scrollIntoView({ block: 'start' });
+      input.value = question;
+      void ask(question);
+    }
   }
 </script>

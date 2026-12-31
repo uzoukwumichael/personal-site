@@ -1044,6 +1044,24 @@ select {
   white-space: nowrap;
 }
 
+/* AI draft button + one-line hint under a field (post editor). */
+.ai-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.ai-row .admin-btn {
+  flex: none;
+  white-space: nowrap;
+}
+
+.ai-row .hint {
+  margin: 0;
+}
+
 .field input[type='file'] {
   display: none;
 }
@@ -2385,7 +2403,8 @@ body.admin-login-body {
     flex-wrap: wrap;
   }
 
-  .alt-row .admin-btn {
+  .alt-row .admin-btn,
+  .ai-row .admin-btn {
     min-height: 44px;
   }
 

@@ -83,6 +83,12 @@ const tagsValue = post?.tags.join(', ') ?? '';
               placeholder="One or two sentences that tell the reader exactly what this essay argues. Also used as the search description."
               data-field="standfirst"
             >{post?.standfirst ?? ''}</textarea>
+            <div class="ai-row">
+              <button class="admin-btn small ghost" type="button" data-ai-action="standfirst">
+                Draft standfirst
+              </button>
+              <span class="hint">Drafts one from your title and body — edit it before saving.</span>
+            </div>
           </div>
 
           <div class="editor-body-wrap">
@@ -164,6 +170,12 @@ const tagsValue = post?.tags.join(', ') ?? '';
                 data-field="seoDescription"
               >{post?.seoDescription ?? ''}</textarea>
               <span class="hint">Used for the meta description, social cards and the sitemap/RSS where relevant.</span>
+            </div>
+            <div class="ai-row">
+              <button class="admin-btn small ghost" type="button" data-ai-action="seo">
+                Draft SEO title + description
+              </button>
+              <span class="hint">Suggests a search title and description from this post — edit before saving.</span>
             </div>
           </div>
         </details>
@@ -308,15 +320,21 @@ const tagsValue = post?.tags.join(', ') ?? '';
             </div>
             <div class="field">
               <label for="post-tags">Tags <span class="opt">comma separated, max 6</span></label>
-              <input
-                id="post-tags"
-                name="tags"
-                type="text"
-                autocomplete="off"
-                placeholder="GTM, AI, Nigeria"
-                value={tagsValue}
-                data-field="tags"
-              />
+              <div class="alt-row">
+                <input
+                  id="post-tags"
+                  name="tags"
+                  type="text"
+                  autocomplete="off"
+                  placeholder="GTM, AI, Nigeria"
+                  value={tagsValue}
+                  data-field="tags"
+                />
+                <button class="admin-btn small ghost" type="button" data-ai-action="tags" title="Suggest tags from the title and body">
+                  Suggest
+                </button>
+              </div>
+              <span class="hint">“Suggest” drafts tags from this post — edit them before saving.</span>
             </div>
           </div>
         </section>
@@ -709,6 +727,75 @@ const tagsValue = post?.tags.join(', ') ?? '';
       coverSuggestBtn.disabled = false;
       coverSuggestBtn.textContent = label;
     }
+  });
+
+  // ---- AI drafts -------------------------------------------------------------
+  // Each button asks /api/admin/ai for a draft from the current text. The server
+  // uses Groq/Gemini when configured and built-in heuristics otherwise, so the
+  // buttons also work with no AI key. Nothing is saved until Save is pressed.
+  type AiAction = 'standfirst' | 'seo' | 'tags';
+  type AiReply = {
+    action?: AiAction;
+    source?: 'ai' | 'heuristic';
+    standfirst?: string;
+    seoTitle?: string;
+    seoDescription?: string;
+    tags?: string[];
+  };
+
+  document.querySelectorAll<HTMLButtonElement>('[data-ai-action]').forEach((btn) => {
+    const originalLabel = (btn.textContent || '').trim() || 'Suggest';
+    btn.addEventListener('click', async () => {
+      const action = btn.dataset.aiAction as AiAction;
+      btn.disabled = true;
+      btn.textContent = 'Thinking…';
+      try {
+        const result = await api<AiReply>('/api/admin/ai', {
+          json: {
+            action,
+            title: titleInput.value.trim(),
+            standfirst: standfirstInput.value.trim(),
+            kicker: kickerInput.value.trim(),
+            body: bodyInput.value,
+            tags: tagsInput.value,
+          },
+        });
+        let target: HTMLInputElement | HTMLTextAreaElement | null = null;
+        if (action === 'standfirst' && result.standfirst) {
+          standfirstInput.value = result.standfirst;
+          target = standfirstInput;
+        } else if (action === 'seo') {
+          if (result.seoTitle) {
+            seoTitleInput.value = result.seoTitle;
+            target = seoTitleInput;
+          }
+          if (result.seoDescription) {
+            seoDescInput.value = result.seoDescription;
+            target = target ?? seoDescInput;
+          }
+        } else if (action === 'tags' && result.tags?.length) {
+          tagsInput.value = result.tags.join(', ');
+          target = tagsInput;
+        }
+        if (!target) {
+          toast('Nothing to draft yet. Add a title or a few paragraphs first.', 'error');
+          return;
+        }
+        onFieldChanged();
+        target.focus();
+        toast(
+          result.source === 'ai'
+            ? 'AI draft ready — edit it before saving.'
+            : 'Draft ready from your text — edit it before saving.',
+          'ok',
+        );
+      } catch (error) {
+        toast(error instanceof Error ? error.message : 'Could not draft that right now.', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = originalLabel;
+      }
+    });
   });
 
   coverFile.addEventListener('change', async () => {

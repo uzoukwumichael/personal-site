@@ -1523,6 +1523,45 @@
   color: #82998a;
 }
 
+.ask-sources {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 9px;
+}
+
+.ask-sources-label {
+  flex: none;
+  font: 600 8.5px/1.4 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #9db3a3;
+}
+
+.ask-sources a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 3px 9px;
+  border: 1px solid rgba(205, 255, 190, 0.22);
+  border-radius: 999px;
+  font: 500 9.5px/1.35 var(--mono);
+  color: #d3e2d4;
+  text-decoration: none;
+  transition:
+    border-color 0.16s ease,
+    background 0.16s ease,
+    color 0.16s ease;
+}
+
+.ask-sources a:hover,
+.ask-sources a:focus-visible {
+  border-color: var(--lime);
+  background: var(--lime);
+  color: #10160f;
+}
+
 .chips {
   display: flex;
   flex-wrap: wrap;

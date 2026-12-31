@@ -1,0 +1,16 @@
+node_modules
+dist
+.astro
+.git
+.github
+.env
+.env.*
+!.env.example
+data
+options
+*.log
+*.db
+*.db-shm
+*.db-wal
+.DS_Store
+Thumbs.db

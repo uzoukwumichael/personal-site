@@ -11,6 +11,7 @@ const hasQuery = q.length > 0;
 const response = hasQuery ? searchSite(q, 30) : null;
 const results = response?.results ?? [];
 const total = response?.total ?? 0;
+const askHref = hasQuery ? `/?ask=${encodeURIComponent(q)}#ask` : '/#ask';
 
 const title = hasQuery ? `Search: ${q.slice(0, 60)} — Uzoukwu Michael` : 'Search — Uzoukwu Michael';
 const description = hasQuery
@@ -136,7 +137,8 @@ const browse = [
                 <p>
                   A couple of things that usually help: check the spelling, try fewer or shorter
                   words, or use a plain description like “hotel bookings” instead of an exact
-                  phrase. If you still cannot find it, <a href="/#contact">ask me directly</a>.
+                  phrase. If you still cannot find it, <a href={askHref}>ask the assistant</a> or{' '}
+                  <a href="/#contact">ask me directly</a>.
                 </p>
                 <div class="search-pop">
                   <div class="search-sub">Try a popular search</div>
@@ -149,6 +151,14 @@ const browse = [
                   </ul>
                 </div>
               </div>
+            )
+          }
+
+          {
+            results.length > 0 && (
+              <p class="search-note">
+                Rather ask in plain English? <a href={askHref}>Ask the assistant about “{q}”</a>.
+              </p>
             )
           }
 

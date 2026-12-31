@@ -68,6 +68,12 @@ const shareLinks = post
       },
     ]
   : [];
+
+// One-click "ask about this essay": opens the home-page assistant with the
+// question pre-filled and fires it, where the essay's opening is loaded for the AI.
+const askHref = post
+  ? `/?ask=${encodeURIComponent(`Summarise the essay "${post.title}" and explain its main argument.`)}#ask`
+  : '/#ask';
 ---
 
 {
@@ -182,8 +188,8 @@ const shareLinks = post
                 <a class="btn btn-ghost" href="/writing/">
                   All writing <span class="arr" aria-hidden="true">→</span>
                 </a>
-                <a class="btn btn-ghost" href="/#ask">
-                  Ask the site <span class="arr" aria-hidden="true">→</span>
+                <a class="btn btn-ghost" href={askHref}>
+                  Ask about this essay <span class="arr" aria-hidden="true">→</span>
                 </a>
               </div>
             </footer>
